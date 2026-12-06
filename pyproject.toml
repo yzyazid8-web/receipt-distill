@@ -1,0 +1,60 @@
+[project]
+name = "receipt-distill"
+version = "0.1.0"
+description = "Distillation d'un grand LLM en un petit modèle fine-tuné pour extraire les reçus en JSON"
+readme = "README.md"
+authors = [
+    { name = "yzyazid8-web", email = "yzyazid8@gmail.com" }
+]
+# 3.11 : version Python des notebooks Kaggle, où le même paquet sera installé
+requires-python = ">=3.11"
+dependencies = [
+    "datasets>=5.2.0",
+    "groq>=1.7.0",
+    "pydantic>=2.14.4",
+    "python-dotenv>=1.2.4",
+]
+
+[build-system]
+requires = ["uv_build>=0.13.9,<0.14.0"]
+build-backend = "uv_build"
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+# E501 : la longueur de ligne est gérée par le formateur (ruff format)
+ignore = ["E501"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["receipt_distill"]
+
+[tool.mypy]
+python_version = "3.11"
+mypy_path = "src"
+ignore_missing_imports = true
+check_untyped_defs = true
+
+[tool.pytest.ini_options]
+addopts = "-q"
+testpaths = ["tests"]
+
+[dependency-groups]
+dev = [
+    "mypy>=2.4.1",
+    "poethepoet>=0.49.0",
+    "pre-commit>=4.7.0",
+    "pytest>=9.2.0",
+    "ruff>=0.17.6",
+]
+
+# mêmes commandes en local et dans la CI : `uv run poe check`
+[tool.poe.tasks]
+lint = "ruff check ."
+format = "ruff format ."
+format-check = "ruff format --check ."
+typecheck = "mypy src"
+test = "pytest"
+check = ["lint", "format-check", "typecheck", "test"]

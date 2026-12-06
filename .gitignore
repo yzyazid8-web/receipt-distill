@@ -1,0 +1,34 @@
+# --- Python ---
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+
+# --- Environnement virtuel ---
+.venv/
+
+# --- Secrets ---
+.env
+
+# --- Données et modèles (régénérés par script, jamais versionnés) ---
+/data/
+/models/
+*.gguf
+
+# --- MLflow ---
+mlruns/
+mlartifacts/
+mlflow.db
+
+# --- Caches outils ---
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.ipynb_checkpoints/
+
+# --- OS / IDE ---
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
