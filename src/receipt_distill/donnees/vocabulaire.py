@@ -128,8 +128,8 @@ def gabarit(ligne: str) -> str | None:
 
 def construire(recus: list[dict[str, Any]]) -> Vocabulaire:
     """Construit le vocabulaire ; refuse tout reçu qui n'est pas de CORD train (pas de fuite)."""
-    if any(r["partie"] != "train" for r in recus):
-        raise ValueError("le vocabulaire ne doit venir que de CORD train")
+    if any(r["partie"] != "train" or "bruit" in r for r in recus):
+        raise ValueError("le vocabulaire ne doit venir que de CORD train, sans bruit")
 
     articles, sous_articles = [], []
     libelles: dict[str, Counter[str]] = {champ: Counter() for champ in CHAMPS_CORD}
