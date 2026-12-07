@@ -36,7 +36,7 @@ Chaque choix : ce que c'est, pourquoi, ce qu'il faut savoir. Les « ref N » ren
   (`kaggle quota`, CLI ≥ 2.2.5). Confirme le chiffre de source secondaire du rapport (§ 9.4).
 - **À savoir** : seul le T4 ×2 est gratuit depuis le retrait du P100 (ref 45) ; pas de bf16.
 
-### Vérification 2 — Structure réelle de CORD v2
+### Vérification 2 — Structure réelle de CORD
 - **Résultat** : `ground_truth` est une chaîne JSON avec les clés `gt_parse`, `meta`,
   `valid_line`, `roi`, `repeating_symbol`, `dontcare`. Chaque `valid_line` contient des mots avec
   `text`, `quad` (coordonnées), `row_id` et `is_key`.
@@ -75,3 +75,42 @@ Chaque choix : ce que c'est, pourquoi, ce qu'il faut savoir. Les « ref N » ren
   utilisent le **point** comme séparateur des milliers (« 40.000 ») ; `unitprice` garde le « @ ».
 - **À savoir** : les quotas Groq sont comptés par modèle ; la démo de ledger-agent utilise
   gpt-oss-20b, elle n'est donc pas touchée.
+
+## J2 — Données
+
+### Extraction locale de CORD
+- **Quoi** : `uv run poe extraire-cord` écrit `data/cord/{train,validation,test}.jsonl` (identifiant,
+  texte reconstruit, `gt_parse` brut, lignes annotées) et `manifeste.json`.
+- **Pourquoi** : la lecture depuis le Hub télécharge aussi les images (~17 min) ; en local, tout se
+  relit en une fraction de seconde.
+- **Reproductibilité** : révision du jeu figée (`REVISION`) ; empreinte SHA-256 de chaque fichier
+  dans le manifeste ; `data/` non versionné, régénérable.
+
+### Exploration (`notebooks/eda_cord.py`, train et validation ; test non exploré)
+- **Présence des champs (train)** : total 97 %, sous-total 66 %, espèces 65 %, rendu 63 %,
+  taxe 44 %, **carte bancaire 15 %**, service 12 %, remise 8 %, paiement électronique 6 %.
+  → **Décision** : ajouter `carte` et `paiement_electronique` au schéma (oubliés dans le plan).
+  Les champs à moins de ~10 % (remise, service) restent dans le schéma mais ne sont pas des
+  métriques principales : environ 6 à 13 reçus de test seulement (estimation d'après la validation).
+- **Articles** : médiane 2, maximum 22 ; `menu` est une liste dans 57 % des reçus seulement ;
+  sous-articles (`sub`) dans 15 % des reçus. → la normalisation produit toujours une liste.
+- **Montants** : séparateur des milliers virgule (« 99,999 ») ou point (« 99.999 ») ; centimes
+  dans les deux conventions (« 99,999.99 », « 99.999,99 ») ; préfixes (« Rp ») ; signe moins.
+  → **Décision** : convertir tous les montants en entiers (roupies, sans centimes) avec une règle
+  explicite pour les deux conventions.
+- **Quantités** : surtout « 9 », mais aussi « 9x », « x9 », « 9 x » et des décimales (« 9.99 »,
+  poids). → la quantité est un nombre décimal, pas un entier.
+- **Cohérence de la vérité humaine (train)** : somme des articles = sous-total 90 % ;
+  sous-total + ajouts = total 88 % ; espèces − total = rendu 96 %. Sur 51 écarts « articles ≠
+  sous-total » : 19 remises par article, 6 prix TTC (somme = total), 26 autres.
+  → **Décision** : le filtre arithmétique du professeur accepte ces conventions et sert de
+  **signal** (journalisé), pas de rejet automatique strict ; sinon on rejetterait ~10 % de
+  reçus corrects.
+- **Valeurs présentes mot pour mot dans le texte** : 99 % → l'extraction est presque toujours
+  possible ; le contrôle « valeur absente du texte » est un bon filtre anti-hallucination.
+- **Longueur en jetons (tokenizer Qwen2.5)** : séquence complète (consigne ~150 + entrée + cible)
+  médiane 324, 95ᵉ centile 601, 99ᵉ centile 930, maximum 1 186 ; 0,6 % au-delà de 1 024.
+  → **Décision** : longueur maximale 1 024 à l'entraînement (les ~5 reçus plus longs sont
+  écartés de l'entraînement, jamais de l'évaluation).
+- **Train et validation** se ressemblent sur la présence des champs ; la validation a des reçus
+  un peu plus courts (99ᵉ centile 559 contre 930 jetons).

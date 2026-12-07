@@ -1,0 +1,148 @@
+{
+  "version": "1",
+  "metadata": {
+    "marimo_version": "0.26.1",
+    "script_metadata_hash": null
+  },
+  "cells": [
+    {
+      "id": "Hbol",
+      "code_hash": "140f66e6341584621d39a4a0dd3cb9f3",
+      "outputs": [],
+      "console": []
+    },
+    {
+      "id": "MJUe",
+      "code_hash": "ed71428db0d24e2f2c03f0849036469f",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/markdown": "<span class=\"markdown prose dark:prose-invert contents\"><h1 id=\"exploration-de-cord\">Exploration de CORD</h1>\n<span class=\"paragraph\">Chaque section r\u00e9pond \u00e0 une question qui guide une d\u00e9cision : sch\u00e9ma, normalisation,\ncontr\u00f4les arithm\u00e9tiques, longueur des s\u00e9quences. On explore <strong>train</strong> et <strong>validation</strong> ;\ndu <strong>test</strong>, on ne regarde que la taille, pour qu'il reste un juge neutre.</span>\n<span class=\"paragraph\">Les donn\u00e9es viennent de <code>uv run poe extraire-cord</code> (dossier <code>data/cord/</code>).</span></span>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "vblA",
+      "code_hash": "04f834f78aed79013c820dc31c40095e",
+      "outputs": [],
+      "console": []
+    },
+    {
+      "id": "bkHC",
+      "code_hash": "c76dac96d68df5dc66189d918200c117",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/markdown": "<span class=\"markdown prose dark:prose-invert contents\"><h2 id=\"1-quels-champs-sont-presents\">1. Quels champs sont pr\u00e9sents ?</h2>\n<span class=\"paragraph\">Part des re\u00e7us o\u00f9 chaque champ appara\u00eet. Un champ rare dans le test (100 re\u00e7us) ne se\nmesure pas s\u00e9rieusement : il reste dans le sch\u00e9ma, mais on ne le met pas en avant.</span></span>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "lEQa",
+      "code_hash": "f6ad7297e7f0a66cfa059a4a89c75f84",
+      "outputs": [],
+      "console": []
+    },
+    {
+      "id": "PKri",
+      "code_hash": "a41f0ddbc11013d4cdafab5b2f6b5b9d",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/markdown": "<span class=\"markdown prose dark:prose-invert contents\"><h2 id=\"2-combien-darticles-par-recu-et-sous-quelle-forme\">2. Combien d'articles par re\u00e7u, et sous quelle forme ?</h2>\n<span class=\"paragraph\"><code>menu</code> est une liste quand le re\u00e7u a plusieurs articles, un objet seul sinon.\nLa normalisation devra toujours produire une liste.</span></span>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "Xref",
+      "code_hash": "b630aab5af1d9a80a9e25943bb852051",
+      "outputs": [],
+      "console": []
+    },
+    {
+      "id": "SFPL",
+      "code_hash": "c804341c1964926640927ceb381e3146",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/markdown": "<span class=\"markdown prose dark:prose-invert contents\"><h2 id=\"3-sous-quelle-forme-sont-ecrits-les-montants-et-les-quantites\">3. Sous quelle forme sont \u00e9crits les montants et les quantit\u00e9s ?</h2>\n<span class=\"paragraph\">La <strong>forme</strong> d'une valeur remplace les chiffres par <code>9</code> et les lettres par <code>a</code>.\nElle r\u00e9v\u00e8le les s\u00e9parateurs (virgule ou point), les centimes, les signes et pr\u00e9fixes\n(\u00ab Rp \u00bb), qui fixent les r\u00e8gles de normalisation.</span></span>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "BYtC",
+      "code_hash": "58d7e7bdb284441fe1893aa1959f1800",
+      "outputs": [],
+      "console": []
+    },
+    {
+      "id": "RGSE",
+      "code_hash": "42a5ae4b4275d2ac46f84b11c1dab1bd",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/markdown": "<span class=\"markdown prose dark:prose-invert contents\"><h2 id=\"4-la-verite-humaine-est-elle-coherente\">4. La v\u00e9rit\u00e9 humaine est-elle coh\u00e9rente ?</h2>\n<span class=\"paragraph\">Trois contr\u00f4les arithm\u00e9tiques (lecture na\u00efve des montants) :\nsomme des articles = sous-total ; sous-total + taxe + service \u2212 remise = total ;\nesp\u00e8ces \u2212 total = rendu. Le filtre appliqu\u00e9 au professeur ne peut pas \u00eatre plus strict\nque la v\u00e9rit\u00e9 elle-m\u00eame.</span></span>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "Kclp",
+      "code_hash": "2a76e80f4b827045f9ae3eda78db294b",
+      "outputs": [],
+      "console": []
+    },
+    {
+      "id": "emfo",
+      "code_hash": "0633883ccc1708be49375613de79d4f3",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/markdown": "<span class=\"markdown prose dark:prose-invert contents\"><h2 id=\"5-les-valeurs-a-extraire-sont-elles-dans-le-texte\">5. Les valeurs \u00e0 extraire sont-elles dans le texte ?</h2>\n<span class=\"paragraph\">Une valeur de la v\u00e9rit\u00e9 absente du texte OCR ne peut pas \u00eatre extraite :\nc'est le plafond atteignable par n'importe quel mod\u00e8le.</span></span>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "Hstk",
+      "code_hash": "8458b3ac0c62507dab4eab3c917a3a96",
+      "outputs": [],
+      "console": []
+    },
+    {
+      "id": "nWHF",
+      "code_hash": "9b5f786799fe85446661502987bce512",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/markdown": "<span class=\"markdown prose dark:prose-invert contents\"><h2 id=\"6-quelle-longueur-en-jetons\">6. Quelle longueur en jetons ?</h2>\n<span class=\"paragraph\">Longueur, avec le tokenizer de Qwen2.5, du texte d'entr\u00e9e et de la cible (JSON compact) :\nelle fixe la longueur maximale des s\u00e9quences \u00e0 l'entra\u00eenement, et donc la m\u00e9moire du T4.\nLa consigne (environ 150 jetons) s'y ajoute.</span></span>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "iLit",
+      "code_hash": "60766db06d37cfa167aa838216148ef2",
+      "outputs": [],
+      "console": []
+    }
+  ]
+}
