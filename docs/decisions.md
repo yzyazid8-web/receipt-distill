@@ -225,3 +225,9 @@ Chaque choix : ce que c'est, pourquoi, ce qu'il faut savoir. Les « ref N » ren
 - **Trace** : chaque copie (`id` suffixé `-b`) garde ses remplacements et le nombre de chaque
   opération, pour mesurer la robustesse par type de bruit.
 - **Limite** : bruit simulé, pas un vrai OCR.
+- **Copies restées identiques écartées (décision A)** : avec les réglages par défaut, environ
+  40 % des copies ne subissent aucun bruit ; les garder créerait des doublons des reçus propres.
+  `uv run poe synthetique` écrit dans `data/synthetique/` : 800 reçus synthétiques, 479 copies
+  synthétiques bruitées, 456 copies bruitées de CORD train, et un manifeste (graine, réglages,
+  révision CORD, effectifs, copies écartées, SHA-256). Deux exécutions donnent des fichiers
+  identiques. Le test bruité (`--test`) ne sera produit qu'à J4, pour l'évaluation seulement.

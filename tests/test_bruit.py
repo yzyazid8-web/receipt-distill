@@ -12,6 +12,7 @@ from receipt_distill.donnees.bruit import (
     abimer_mot,
     admissible,
     bruiter,
+    copies_bruitees,
     couper,
     coupures_possibles,
     fusionner,
@@ -271,3 +272,13 @@ def test_vocabulaire_refuse_les_copies_bruitees() -> None:
     """Le vocabulaire ne se construit que sur des reçus propres."""
     with pytest.raises(ValueError, match="sans bruit"):
         construire([bruiter(RECU, random.Random(0))])
+
+
+def test_copies_bruitees_ecarte_les_identiques() -> None:
+    """Seules les copies réellement modifiées sont gardées ; les écartées sont comptées."""
+    recus = [{**RECU, "id": f"train-{i:03d}"} for i in range(50)]
+    gardees, ecartees = copies_bruitees(recus, random.Random(0), Reglages(0.05, 0.02, 0.02, 0.02))
+    assert len(gardees) + ecartees == 50
+    assert 0 < len(gardees) < 50
+    assert all(c["texte"] != TEXTE for c in gardees)
+    assert copies_bruitees(recus, random.Random(0), Reglages(0, 0, 0, 0)) == ([], 50)

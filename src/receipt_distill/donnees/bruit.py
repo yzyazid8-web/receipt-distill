@@ -210,3 +210,12 @@ def bruiter(
             "reglages": asdict(reglages),
         },
     }
+
+
+def copies_bruitees(
+    recus: list[dict[str, Any]], rng: random.Random, reglages: Reglages = Reglages()
+) -> tuple[list[dict[str, Any]], int]:
+    """Copies bruitées des reçus, sans celles restées identiques ; renvoie aussi leur nombre."""
+    copies = [bruiter(r, rng, reglages) for r in recus]
+    gardees = [c for c, r in zip(copies, recus, strict=True) if c["texte"] != r["texte"]]
+    return gardees, len(copies) - len(gardees)

@@ -3,7 +3,7 @@
 import hashlib
 import json
 from collections import defaultdict
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from pathlib import Path
 from typing import Any
 
@@ -54,19 +54,22 @@ def lire_hub(partie: str) -> Iterator[dict[str, Any]]:
         yield enregistrement(json.loads(exemple["ground_truth"]), partie, rang)
 
 
+def ecrire_jsonl(chemin: Path, recus: Iterable[dict[str, Any]]) -> dict[str, Any]:
+    """Écrit un reçu par ligne ; renvoie l'effectif et l'empreinte SHA-256 du fichier."""
+    n = 0
+    with chemin.open("w", encoding="utf-8", newline="\n") as f:
+        for rec in recus:
+            f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+            n += 1
+    return {"recus": n, "sha256": hashlib.sha256(chemin.read_bytes()).hexdigest()}
+
+
 def extraire(dossier: Path) -> dict[str, Any]:
     """Écrit un fichier JSONL par partie et un manifeste (révision, effectifs, empreintes)."""
     dossier.mkdir(parents=True, exist_ok=True)
     manifeste: dict[str, Any] = {"depot": DEPOT, "revision": REVISION, "parties": {}}
     for partie in PARTIES:
-        chemin = dossier / f"{partie}.jsonl"
-        n = 0
-        with chemin.open("w", encoding="utf-8", newline="\n") as f:
-            for rec in lire_hub(partie):
-                f.write(json.dumps(rec, ensure_ascii=False) + "\n")
-                n += 1
-        empreinte = hashlib.sha256(chemin.read_bytes()).hexdigest()
-        manifeste["parties"][partie] = {"recus": n, "sha256": empreinte}
+        manifeste["parties"][partie] = ecrire_jsonl(dossier / f"{partie}.jsonl", lire_hub(partie))
     (dossier / "manifeste.json").write_text(
         json.dumps(manifeste, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
     )
