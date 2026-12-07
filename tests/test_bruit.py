@@ -9,7 +9,12 @@ from receipt_distill.donnees.bruit import (
     LETTRE_CHIFFRE,
     abimer_mot,
     admissible,
+    couper,
+    coupures_possibles,
+    fusionner,
+    inverser,
     mots_proteges,
+    noms_du_menu,
     remplacer_mots,
     remplacer_noms,
     tirer_remplacements,
@@ -113,3 +118,79 @@ def test_remplacer_noms_ne_modifie_pas_l_original() -> None:
     """La vérité d'origine n'est pas modifiée (copie)."""
     remplacer_noms(GT, {"NASI": "NAS1"})
     assert GT["menu"][0]["nm"] == "NASI PUTIH"
+
+
+# structure
+
+LIGNES = TEXTE.split("\n")
+VALEURS = [v for _, v in feuilles(GT)]
+NOMS = noms_du_menu(GT)
+
+
+def ordre_des_noms(texte: str) -> list[str]:
+    """Noms d'articles présents dans le texte, triés par première apparition."""
+    noms = ["NASI PUTIH", "ES TEH"]
+    return sorted((n for n in noms if n in texte), key=texte.find)
+
+
+def test_noms_du_menu() -> None:
+    """Articles et sous-articles, nom en liste compris."""
+    assert NOMS == ["NASI PUTIH", "ES TEH", "Less Ice"]
+
+
+def test_coupures_possibles() -> None:
+    """Jamais à l'intérieur d'une valeur : ni dans '2 x', ni dans 'NASI PUTIH', ni dans 'Rp 15,000'."""
+    assert coupures_possibles("2 x NASI PUTIH 10,000", VALEURS) == [3, 14]
+    assert coupures_possibles("TOTAL Rp 15,000", VALEURS) == [5]
+    assert coupures_possibles("ES TEH", VALEURS) == []
+
+
+def test_taux_nul_ne_change_rien() -> None:
+    """À taux 0, les trois opérations rendent les lignes inchangées."""
+    rng = random.Random(0)
+    assert couper(LIGNES, VALEURS, rng, 0.0) == (LIGNES, 0)
+    assert fusionner(LIGNES, rng, 0.0) == (LIGNES, 0)
+    assert inverser(LIGNES, NOMS, rng, 0.0) == (LIGNES, 0)
+
+
+def test_couper() -> None:
+    """À taux 1, chaque ligne coupable l'est une fois ; les valeurs restent entières."""
+    lignes, n = couper(LIGNES, VALEURS, random.Random(0), 1.0)
+    assert n == 4  # 'ES TEH' et 'Less Ice' ne peuvent pas être coupées
+    assert len(lignes) == len(LIGNES) + n
+    texte = "\n".join(lignes)
+    assert all(v in texte for v in VALEURS)
+
+
+def test_fusionner() -> None:
+    """À taux 1, les lignes sont fusionnées deux à deux ; les mots ne changent pas."""
+    lignes, n = fusionner(LIGNES, random.Random(0), 1.0)
+    assert n == 3 and len(lignes) == 3
+    assert lignes[0] == "2 x NASI PUTIH 10,000 ES TEH"
+    assert " ".join(lignes).split() == TEXTE.split()
+
+
+def test_inverser_garde_l_ordre_du_menu() -> None:
+    """Jamais deux lignes du menu inversées entre elles ; une ligne du menu et une autre, oui."""
+    lignes, n = inverser(LIGNES, NOMS, random.Random(0), 1.0)
+    assert n == 2
+    assert lignes == [
+        "2 x NASI PUTIH 10,000",
+        "ES TEH",
+        "TOTAL Rp 15,000",  # inversée avec la ligne de sous-article
+        "Less Ice",
+        "Kembali 5,000",  # inversée avec la ligne des espèces
+        "CASH 20,000",
+    ]
+
+
+def test_structure_garde_valeurs_et_ordre() -> None:
+    """Sur 300 graines et des taux forts, valeurs entières et ordre des articles conservés."""
+    for graine in range(300):
+        rng = random.Random(graine)
+        lignes, _ = couper(LIGNES, VALEURS, rng, 0.3)
+        lignes, _ = fusionner(lignes, rng, 0.3)
+        lignes, _ = inverser(lignes, NOMS, rng, 0.3)
+        texte = "\n".join(lignes)
+        assert all(v in texte for v in VALEURS), graine
+        assert ordre_des_noms(texte) == ["NASI PUTIH", "ES TEH"], graine
