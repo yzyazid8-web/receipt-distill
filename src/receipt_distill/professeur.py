@@ -8,14 +8,15 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+import groq
 from pydantic import ValidationError
 
 from receipt_distill.schema import ExtractionBrute, schema_json
 
 MODELE = "openai/gpt-oss-120b"
-LIMITE_TOKENS_MINUTE = 8_000  # offre gratuite de Groq pour ce modèle (ref 44)
+LIMITE_TOKENS_MINUTE = 8_000  # offre gratuite de Groq
 
-# reçu d'entraînement montré en exemple ; il n'est donc pas étiqueté par le professeur
+# reçu d'entraînement montré en exemple
 ID_EXEMPLE = "train-764"
 
 REGLES = """Tu extrais les informations d'un reçu de caisse à partir de son texte OCR.
@@ -82,28 +83,45 @@ def valider(contenu: str) -> tuple[dict[str, Any] | None, str | None]:
         return None, str(e)
 
 
+def generation_refusee(e: groq.BadRequestError) -> str | None:
+    """Texte généré refusé par Groq parce que ce n'est pas du JSON ; None pour une autre erreur."""
+    corps = e.body.get("error", e.body) if isinstance(e.body, dict) else {}
+    if corps.get("code") != "json_validate_failed":
+        return None
+    return str(corps.get("failed_generation", ""))
+
+
 def etiqueter(client: Any, systeme: str, recu: dict[str, Any]) -> dict[str, Any]:
     """Envoie un reçu au professeur et renvoie l'enregistrement à mettre en cache."""
     debut = time.perf_counter()
-    reponse = client.chat.completions.create(
-        model=MODELE,
-        messages=[
-            {"role": "system", "content": systeme},
-            {"role": "user", "content": recu["texte"]},
-        ],
-        response_format=format_reponse(),
-        reasoning_effort="low",
-        temperature=0,
-    )
-    contenu = reponse.choices[0].message.content or ""
-    extraction, erreur = valider(contenu)
+    try:
+        reponse = client.chat.completions.create(
+            model=MODELE,
+            messages=[
+                {"role": "system", "content": systeme},
+                {"role": "user", "content": recu["texte"]},
+            ],
+            response_format=format_reponse(),
+            reasoning_effort="low",
+            temperature=0,
+        )
+        contenu = reponse.choices[0].message.content or ""
+        usage = reponse.usage.model_dump() if reponse.usage else None
+        extraction, erreur = valider(contenu)
+    except groq.BadRequestError as e:
+        # JSON mal formé : Groq le refuse
+        refusee = generation_refusee(e)
+        if refusee is None:
+            raise
+        contenu, usage, extraction = refusee, None, None
+        erreur = "json_validate_failed : JSON mal formé, refusé par Groq"
     return {
         "id": recu["id"],
         "modele": MODELE,
         "empreinte_consigne": empreinte(systeme),
         "date": datetime.now(UTC).isoformat(timespec="seconds"),
         "duree_s": round(time.perf_counter() - debut, 2),
-        "usage": reponse.usage.model_dump() if reponse.usage else None,
+        "usage": usage,
         "reponse": contenu,
         "valide": extraction is not None,
         "erreur": erreur,

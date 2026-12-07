@@ -3,6 +3,10 @@
 import json
 from types import SimpleNamespace
 
+import groq
+import httpx
+import pytest
+
 from receipt_distill.professeur import (
     ID_EXEMPLE,
     REGLES,
@@ -126,3 +130,33 @@ def test_pause_apres() -> None:
     """800 tokens en 1 s imposent 5 s de pause pour rester sous 8 000 tokens par minute."""
     assert pause_apres(800, 1.0) == 5.0
     assert pause_apres(100, 5.0) == 0.0
+
+
+class ClientQuiRefuse:
+    """Imite Groq qui refuse une génération (erreur 400) avec le code donné."""
+
+    def __init__(self, code: str) -> None:
+        self.code = code
+        self.chat = SimpleNamespace(completions=SimpleNamespace(create=self._create))
+
+    def _create(self, **kwargs):
+        reponse = httpx.Response(400, request=httpx.Request("POST", "https://groq.test"))
+        corps = {"error": {"code": self.code, "failed_generation": '{"articles":[}'}}
+        raise groq.BadRequestError("refus", response=reponse, body=corps)
+
+
+def test_json_mal_forme_garde_comme_invalide() -> None:
+    """Un JSON refusé par Groq devient un enregistrement invalide, sans arrêter le script."""
+    rec = etiqueter(
+        ClientQuiRefuse("json_validate_failed"), "consigne", {"id": "t-1", "texte": "x"}
+    )
+    assert rec["valide"] is False
+    assert rec["reponse"] == '{"articles":[}'
+    assert rec["usage"] is None
+    assert "json_validate_failed" in rec["erreur"]
+
+
+def test_autre_erreur_400_remontee() -> None:
+    """Une autre erreur 400 (requête mal construite) n'est pas masquée."""
+    with pytest.raises(groq.BadRequestError):
+        etiqueter(ClientQuiRefuse("autre"), "consigne", {"id": "t-1", "texte": "x"})

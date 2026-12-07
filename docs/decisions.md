@@ -178,3 +178,8 @@ Chaque choix : ce que c'est, pourquoi, ce qu'il faut savoir. Les « ref N » ren
   vraies étiquettes », menée sur ce même sous-ensemble pour une comparaison à armes égales.
 - **Effet secondaire assumé** : sans schéma imposé, le taux de réponses valides devient une vraie
   mesure au lieu d'un 100 % garanti.
+- **JSON mal formé** : en mode `json_object`, Groq vérifie la syntaxe et refuse lui-même un JSON
+  invalide (erreur 400, code `json_validate_failed`, texte généré dans `failed_generation`). Premier
+  cas observé sur `train-133` (`"sous_articles[]` au lieu de `"sous_articles":[]`). Ce refus est
+  enregistré comme réponse invalide, sans nouvel essai, pour que le taux d'échec du professeur
+  reste mesuré honnêtement ; les tokens de ces appels ne sont pas rapportés par Groq.
