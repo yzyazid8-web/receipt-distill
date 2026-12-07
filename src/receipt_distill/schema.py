@@ -33,6 +33,7 @@ class ArticleBrut(Strict):
     prix: str | None = Field(
         description="Montant total de la ligne (quantité x prix unitaire), tel qu'écrit"
     )
+    remise: str | None = Field(description="Remise propre à cet article, telle qu'écrite")
     sous_articles: list[SousArticleBrut] = Field(
         description="Sous-lignes rattachées à l'article ; liste vide s'il n'y en a pas"
     )
@@ -74,6 +75,7 @@ class Article(Strict):
     quantite: float | None
     prix_unitaire: int | None
     prix: int | None
+    remise: int | None
     sous_articles: list[SousArticle]
 
 

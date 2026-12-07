@@ -114,3 +114,36 @@ Chaque choix : ce que c'est, pourquoi, ce qu'il faut savoir. Les « ref N » ren
   écartés de l'entraînement, jamais de l'évaluation).
 - **Train et validation** se ressemblent sur la présence des champs ; la validation a des reçus
   un peu plus courts (99ᵉ centile 559 contre 930 jetons).
+
+### Schéma (`src/receipt_distill/schema.py`)
+- **Deux niveaux** : `ExtractionBrute`, ce que le modèle produit (valeurs **recopiées** telles
+  qu'écrites, en chaînes) ; `Recu`, la version normalisée (montants en roupies entières,
+  quantités décimales), utilisée pour l'évaluation et l'API.
+- **Pourquoi recopier** : 99 % des valeurs figurent mot pour mot dans le texte ; la conversion
+  (point des milliers ou décimal) est faite par du code testé, pas par le modèle ; on peut
+  mesurer l'exactitude sur la chaîne brute et sur la valeur.
+- **Toutes les clés obligatoires**, `null` si absent, **ordre fixe** (grammaire de llama.cpp) ;
+  `extra="forbid"` refuse toute clé inventée.
+- **Champs** : articles (nom, quantité, prix unitaire, prix de la ligne, remise, sous-articles),
+  sous-total, remise, service, taxe, autres frais, total, espèces, carte, paiement électronique,
+  rendu. Écartés : compteurs d'articles, articles annulés (1 cas).
+- **Remise par article ajoutée** en préparant la normalisation : 90 occurrences dans
+  l'entraînement, et elle explique 19 écarts arithmétiques.
+- Les descriptions des champs passent dans le JSON Schema, donc dans la consigne du professeur :
+  `prix` y est défini comme le montant de la ligne (correction de l'erreur du reçu 9).
+
+### Normalisation (`src/receipt_distill/donnees/normalisation.py`)
+- `depuis_cord` : gt_parse → `ExtractionBrute` (renommage des clés, valeurs recopiées, première
+  valeur gardée quand CORD donne une liste). `normaliser` : `ExtractionBrute` → `Recu`.
+- **Règle des montants** : préfixes et signes retirés ; séparateur suivi de 1 ou 2 chiffres en
+  fin = décimales (arrondies) ; séparateurs restants = milliers, groupes de 3 chiffres exigés,
+  sinon `null` (forme ambiguë). Remise et rendu en valeur positive ; les autres montants gardent
+  leur signe (un arrondi peut être négatif).
+- **Quantités** : premier nombre trouvé, point ou virgule = séparateur décimal.
+- **Rien ne plante** : toute valeur non convertible devient `null` et est journalisée.
+- **Bilan sur train + validation (900 reçus)** : 832 sans aucune alerte ; 59 listes réduites à
+  leur première valeur ; 9 centimes non nuls arrondis ; 19 valeurs illisibles, toutes de vraies
+  anomalies d'annotation (« --- », « O », « Rp 57,0000 », « 30.273 200 », un nom de plat à la
+  place d'une quantité).
+- **Correction en cours de route** : la règle initiale ne reconnaissait que 2 décimales ;
+  « 39,200.0 » était déclaré illisible. Étendue à 1 ou 2 décimales.

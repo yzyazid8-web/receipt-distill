@@ -23,6 +23,7 @@ ARTICLE = {
     "quantite": "2",
     "prix_unitaire": "@20.000",
     "prix": "40.000",
+    "remise": None,
     "sous_articles": [],
 }
 
@@ -60,6 +61,7 @@ def test_recu_normalise() -> None:
         "quantite": 0.25,
         "prix_unitaire": None,
         "prix": 18000,
+        "remise": None,
         "sous_articles": [],
     }
     recu = Recu.model_validate({"articles": [article], **VIDE, "total": 18000})
