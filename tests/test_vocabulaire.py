@@ -4,11 +4,15 @@ import pytest
 
 from receipt_distill.donnees.vocabulaire import (
     construire,
+    disposition,
     forme_quantite,
+    gabarit,
     libelle,
+    present,
     prix_unitaire,
     style_montant,
 )
+from receipt_distill.schema import ArticleBrut
 
 
 def recu(partie: str = "train") -> dict:
@@ -16,7 +20,7 @@ def recu(partie: str = "train") -> dict:
     return {
         "id": f"{partie}-000",
         "partie": partie,
-        "texte": "",
+        "texte": "2 x NASI PUTIH 10,000\nES TEH 1 5,000 5,000\nLess Ice\nTotal Item: 2",
         "gt_parse": {
             "menu": [
                 {"nm": "NASI PUTIH", "cnt": "2 x", "price": "10,000"},
@@ -36,6 +40,7 @@ def recu(partie: str = "train") -> dict:
             {"categorie": "total.total_price", "texte": "TOTAL 16,500"},
             {"categorie": "total.changeprice", "texte": "Kembali : 3,500"},
             {"categorie": "sub_total.subtotal_price", "texte": "15,000"},
+            {"categorie": "total.menuqty_cnt", "texte": "Total Item: 2"},
         ],
     }
 
@@ -98,9 +103,54 @@ def test_construire() -> None:
     assert v.taux_champs["carte"] == 0.0
     assert v.taux_prix_unitaire == 0.5
     assert v.taux_sous_articles == 1.0
+    assert v.dispositions == {"Q N P": 1}
+    assert v.quantites == {2: 1, 1: 1}
+    assert v.taux_arobase == 0.0
+    assert v.paiements == {"especes": 1}
+    assert v.gabarits_parasites == {"Total Item: {n}": 1}
+    assert v.taux_parasites == 1.0
 
 
 def test_refuse_hors_train() -> None:
     """Un reçu de validation ou de test est refusé : aucune fuite vers l'évaluation."""
     with pytest.raises(ValueError, match="train"):
         construire([recu(), recu("test")])
+
+
+def test_present_en_mots_entiers() -> None:
+    """'1' n'est pas présent dans '10,000' ; on peut exiger deux occurrences."""
+    assert present("1", "ES TEH 1 5,000")
+    assert not present("1", "NASI 10,000")
+    assert present("5,000", "1 5,000 5,000", fois=2)
+    assert not present("5,000", "1 5,000", fois=2)
+
+
+def article(q: str | None = "1", u: str | None = None, prix: str = "5,000") -> ArticleBrut:
+    """Article minimal pour les tests de disposition."""
+    return ArticleBrut(
+        nom="ES TEH", quantite=q, prix_unitaire=u, prix=prix, remise=None, sous_articles=[]
+    )
+
+
+@pytest.mark.parametrize(
+    ("lignes", "art", "attendu"),
+    [
+        (["1 x ES TEH 5,000"], article("1 x"), "Q N P"),
+        (["ES TEH", "2 @2,500 5,000"], article("2", "@2,500"), "N / Q U P"),
+        (["ES TEH 5,000"], article(None), "N P"),
+        (["ES TEH 1 5,000"], article(), "N Q P"),
+        (["ES TEH 1 5,000 5,000"], article("1", "5,000"), "N Q U P"),
+        (["1 ES TEH 5,000 5,000"], article("1", "5,000"), "Q N U P"),
+        (["AUTRE 5,000"], article(), None),
+    ],
+)
+def test_disposition(lignes: list[str], art: ArticleBrut, attendu: str | None) -> None:
+    """Chaque disposition est reconnue ; un prix unitaire égal au prix doit figurer deux fois."""
+    assert disposition(lignes, art) == attendu
+
+
+def test_gabarit() -> None:
+    """Le premier nombre devient {n} ; une ligne sans nombre n'a pas de gabarit."""
+    assert gabarit("Total Item: 3") == "Total Item: {n}"
+    assert gabarit("2 Items,") == "{n} Items,"
+    assert gabarit("ITEMS") is None

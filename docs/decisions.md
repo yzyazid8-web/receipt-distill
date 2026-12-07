@@ -183,3 +183,26 @@ Chaque choix : ce que c'est, pourquoi, ce qu'il faut savoir. Les « ref N » ren
   cas observé sur `train-133` (`"sous_articles[]` au lieu de `"sous_articles":[]`). Ce refus est
   enregistré comme réponse invalide, sans nouvel essai, pour que le taux d'échec du professeur
   reste mesuré honnêtement ; les tokens de ces appels ne sont pas rapportés par Groq.
+
+### Générateur de reçus synthétiques
+
+#### Vocabulaire (CORD train uniquement)
+- Tout ce que le générateur tire vient de CORD train : 1 817 paires (nom, prix unitaire),
+  libellés de chaque champ, styles de montant, formes de quantité, taux de présence. Un reçu de
+  validation ou de test fait échouer la construction (aucune fuite vers l'évaluation).
+- Prix unitaires inférieurs à 100 roupies écartés (erreurs d'annotation, ex. un article à 1).
+
+#### Reçus propres
+- **Dispositions des articles** mesurées sur 756 reçus : `Q N P` 50 %, `N / Q U P` 19 %,
+  `N P` 15 %, `N Q P` 7 %, `N Q U P` 6 %, `Q N U P` 3 % ; une par reçu, comme le style des
+  montants et la forme des quantités.
+- **Texte et vérité écrits ensemble**, avec les mêmes chaînes : la vérité est juste par
+  construction et chaque valeur figure telle quelle dans le texte.
+- **Arithmétique cohérente** : prix = quantité x prix unitaire ; remise 5, 10 ou 20 % ;
+  service 5 ou 10 % ; taxe PB1 10 % non arrondie ; arrondi final ; un seul moyen de paiement
+  (espèces 65 %, aucun 15 %, carte 15 %, électronique 6 %), billets plausibles et rendu exact.
+- **Ligne parasite** (`Total Item: 3`, 30 % des reçus) : hors schéma, le modèle apprend à
+  l'ignorer.
+- **Pas d'incohérences volontaires** (remises par article, prix TTC) : les 800 reçus réels les
+  apportent.
+- Un seul `random.Random(graine)` pour tout le lot : même graine, mêmes reçus.
