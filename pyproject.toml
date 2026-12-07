@@ -58,3 +58,4 @@ format-check = "ruff format --check ."
 typecheck = "mypy src"
 test = "pytest"
 check = ["lint", "format-check", "typecheck", "test"]
+extraire-cord = "python scripts/extraire_cord.py"

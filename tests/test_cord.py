@@ -1,5 +1,7 @@
 """Tests de la reconstruction du texte OCR de CORD."""
 
+import json
+
 from receipt_distill.donnees.cord import texte_ocr
 
 
@@ -17,3 +19,25 @@ def test_ordre_des_lignes_et_des_mots() -> None:
         ]
     }
     assert texte_ocr(gt) == "Nasi Goreng\nTOTAL 75,000"
+
+
+def test_enregistrement_et_relecture(tmp_path) -> None:
+    """Un enregistrement garde l'identifiant, le texte, la vérité et les lignes annotées."""
+    from receipt_distill.donnees.cord import charger, enregistrement
+
+    gt = {
+        "gt_parse": {"total": {"total_price": "75,000"}},
+        "valid_line": [
+            {
+                "category": "total.total_price",
+                "words": [_mot("TOTAL", 1, 10, 5), _mot("75,000", 1, 90, 5)],
+            }
+        ],
+    }
+    rec = enregistrement(gt, "train", 7)
+    assert rec["id"] == "train-007"
+    assert rec["texte"] == "TOTAL 75,000"
+    assert rec["lignes"] == [{"categorie": "total.total_price", "texte": "TOTAL 75,000"}]
+
+    (tmp_path / "train.jsonl").write_text(json.dumps(rec) + "\n", encoding="utf-8")
+    assert charger(tmp_path, "train") == [rec]
