@@ -93,3 +93,71 @@ def _remplacer_valeur(valeur: Any, remplacements: dict[str, str]) -> Any:
     if isinstance(valeur, list):
         return [_remplacer_valeur(v, remplacements) for v in valeur]
     return remplacer_mots(str(valeur), remplacements) if valeur is not None else None
+
+
+# bruit sur la structure
+
+
+def noms_du_menu(gt: dict[str, Any]) -> list[str]:
+    """Noms des articles et sous-articles de la vérité, dans l'ordre."""
+    return [v for chemin, v in feuilles(gt) if chemin.startswith("menu") and chemin.endswith("nm")]
+
+
+def coupures_possibles(ligne: str, valeurs: list[str]) -> list[int]:
+    """Positions des espaces où couper la ligne sans couper une valeur ('2 x', 'NASI PUTIH')."""
+    interdites: set[int] = set()
+    for valeur in valeurs:
+        debut = ligne.find(valeur)
+        while debut >= 0:
+            interdites.update(range(debut + 1, debut + len(valeur)))
+            debut = ligne.find(valeur, debut + 1)
+    return [p for p, c in enumerate(ligne) if c == " " and p not in interdites]
+
+
+def couper(
+    lignes: list[str], valeurs: list[str], rng: random.Random, taux: float
+) -> tuple[list[str], int]:
+    """Coupe des lignes en deux à une espace autorisée ; renvoie les lignes et le nombre de coupes."""
+    sortie, n = [], 0
+    for ligne in lignes:
+        positions = coupures_possibles(ligne, valeurs)
+        if positions and rng.random() < taux:
+            p = rng.choice(positions)
+            sortie += [ligne[:p], ligne[p + 1 :]]
+            n += 1
+        else:
+            sortie.append(ligne)
+    return sortie, n
+
+
+def fusionner(lignes: list[str], rng: random.Random, taux: float) -> tuple[list[str], int]:
+    """Fusionne des paires de lignes voisines ; renvoie les lignes et le nombre de fusions."""
+    sortie, n, i = [], 0, 0
+    while i < len(lignes):
+        if i + 1 < len(lignes) and rng.random() < taux:
+            sortie.append(f"{lignes[i]} {lignes[i + 1]}")
+            n += 1
+            i += 2
+        else:
+            sortie.append(lignes[i])
+            i += 1
+    return sortie, n
+
+
+def inverser(
+    lignes: list[str], noms: list[str], rng: random.Random, taux: float
+) -> tuple[list[str], int]:
+    """Inverse des lignes voisines, jamais deux lignes du menu : l'ordre des articles est gardé."""
+
+    def du_menu(ligne: str) -> bool:
+        return any(nom in ligne for nom in noms)
+
+    sortie, n, i = list(lignes), 0, 0
+    while i + 1 < len(sortie):
+        if not (du_menu(sortie[i]) and du_menu(sortie[i + 1])) and rng.random() < taux:
+            sortie[i], sortie[i + 1] = sortie[i + 1], sortie[i]
+            n += 1
+            i += 2
+        else:
+            i += 1
+    return sortie, n
