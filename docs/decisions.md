@@ -231,3 +231,17 @@ Chaque choix : ce que c'est, pourquoi, ce qu'il faut savoir. Les « ref N » ren
   synthétiques bruitées, 456 copies bruitées de CORD train, et un manifeste (graine, réglages,
   révision CORD, effectifs, copies écartées, SHA-256). Deux exécutions donnent des fichiers
   identiques. Le test bruité (`--test`) ne sera produit qu'à J4, pour l'évaluation seulement.
+
+### Contrôle du synthétique (`notebooks/controle_synthetique.py`)
+- **Fréquences des champs, nombre d'articles, dispositions, styles** : synthétique à moins de
+  2,5 points du réel partout (ex. taxe 41,9 % contre 44,4 %, carte 13,4 % contre 15,1 %),
+  écarts compatibles avec le hasard sur 800 reçus.
+- **Cohérence** : 100 % sur le total et le rendu (réel : 88 % et 96 %), écart voulu ;
+  96,8 % sur « articles = sous-total », l'écart venant des sous-articles payants, que le
+  contrôle ne compte pas.
+- **Bruit** : environ un mot abîmé par copie gardée et 0,2 à 0,3 opération de structure ;
+  remplacements réalistes (`TOTAL` → `T0TAL`, `CASH` → `CA5H`).
+- **Longueur, constat à trancher avant l'entraînement** : mesurée sur la vraie cible
+  (JSON de l'extraction brute, toutes les clés présentes), la séquence a une médiane de
+  383 jetons et dépasse 1 024 jetons pour 1,9 % des reçus réels (3,5 % des copies bruitées) ;
+  l'EDA, qui mesurait le `gt_parse` de CORD, sous-estimait la cible.
