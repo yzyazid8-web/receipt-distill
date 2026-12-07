@@ -32,3 +32,6 @@ mlflow.db
 Thumbs.db
 .idea/
 .vscode/
+
+# --- Cache de session marimo (régénéré à chaque exécution) ---
+__marimo__/

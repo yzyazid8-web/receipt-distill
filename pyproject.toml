@@ -49,6 +49,12 @@ dev = [
     "pytest>=9.2.0",
     "ruff>=0.17.6",
 ]
+explo = [
+    "altair>=6.3.0",
+    "marimo>=0.26.1",
+    "pandas>=3.1.2",
+    "transformers>=5.26.0",
+]
 
 # mêmes commandes en local et dans la CI : `uv run poe check`
 [tool.poe.tasks]
@@ -58,3 +64,5 @@ format-check = "ruff format --check ."
 typecheck = "mypy src"
 test = "pytest"
 check = ["lint", "format-check", "typecheck", "test"]
+extraire-cord = "python scripts/extraire_cord.py"
+etiqueter = "python scripts/etiqueter.py"
