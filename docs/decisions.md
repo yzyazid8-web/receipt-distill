@@ -36,7 +36,7 @@ Chaque choix : ce que c'est, pourquoi, ce qu'il faut savoir. Les « ref N » ren
   (`kaggle quota`, CLI ≥ 2.2.5). Confirme le chiffre de source secondaire du rapport (§ 9.4).
 - **À savoir** : seul le T4 ×2 est gratuit depuis le retrait du P100 (ref 45) ; pas de bf16.
 
-### Vérification 2 — Structure réelle de CORD v2
+### Vérification 2 — Structure réelle de CORD
 - **Résultat** : `ground_truth` est une chaîne JSON avec les clés `gt_parse`, `meta`,
   `valid_line`, `roi`, `repeating_symbol`, `dontcare`. Chaque `valid_line` contient des mots avec
   `text`, `quad` (coordonnées), `row_id` et `is_key`.
@@ -75,3 +75,134 @@ Chaque choix : ce que c'est, pourquoi, ce qu'il faut savoir. Les « ref N » ren
   utilisent le **point** comme séparateur des milliers (« 40.000 ») ; `unitprice` garde le « @ ».
 - **À savoir** : les quotas Groq sont comptés par modèle ; la démo de ledger-agent utilise
   gpt-oss-20b, elle n'est donc pas touchée.
+
+## J2 — Données
+
+### Extraction locale de CORD
+- **Quoi** : `uv run poe extraire-cord` écrit `data/cord/{train,validation,test}.jsonl` (identifiant,
+  texte reconstruit, `gt_parse` brut, lignes annotées) et `manifeste.json`.
+- **Pourquoi** : la lecture depuis le Hub télécharge aussi les images (~17 min) ; en local, tout se
+  relit en une fraction de seconde.
+- **Reproductibilité** : révision du jeu figée (`REVISION`) ; empreinte SHA-256 de chaque fichier
+  dans le manifeste ; `data/` non versionné, régénérable.
+
+### Exploration (`notebooks/eda_cord.py`, train et validation ; test non exploré)
+- **Présence des champs (train)** : total 97 %, sous-total 66 %, espèces 65 %, rendu 63 %,
+  taxe 44 %, **carte bancaire 15 %**, service 12 %, remise 8 %, paiement électronique 6 %.
+  → **Décision** : ajouter `carte` et `paiement_electronique` au schéma (oubliés dans le plan).
+  Les champs à moins de ~10 % (remise, service) restent dans le schéma mais ne sont pas des
+  métriques principales : environ 6 à 13 reçus de test seulement (estimation d'après la validation).
+- **Articles** : médiane 2, maximum 22 ; `menu` est une liste dans 57 % des reçus seulement ;
+  sous-articles (`sub`) dans 15 % des reçus. → la normalisation produit toujours une liste.
+- **Montants** : séparateur des milliers virgule (« 99,999 ») ou point (« 99.999 ») ; centimes
+  dans les deux conventions (« 99,999.99 », « 99.999,99 ») ; préfixes (« Rp ») ; signe moins.
+  → **Décision** : convertir tous les montants en entiers (roupies, sans centimes) avec une règle
+  explicite pour les deux conventions.
+- **Quantités** : surtout « 9 », mais aussi « 9x », « x9 », « 9 x » et des décimales (« 9.99 »,
+  poids). → la quantité est un nombre décimal, pas un entier.
+- **Cohérence de la vérité humaine (train)** : somme des articles = sous-total 90 % ;
+  sous-total + ajouts = total 88 % ; espèces − total = rendu 96 %. Sur 51 écarts « articles ≠
+  sous-total » : 19 remises par article, 6 prix TTC (somme = total), 26 autres.
+  → **Décision** : le filtre arithmétique du professeur accepte ces conventions et sert de
+  **signal** (journalisé), pas de rejet automatique strict ; sinon on rejetterait ~10 % de
+  reçus corrects.
+- **Valeurs présentes mot pour mot dans le texte** : 99 % → l'extraction est presque toujours
+  possible ; le contrôle « valeur absente du texte » est un bon filtre anti-hallucination.
+- **Longueur en jetons (tokenizer Qwen2.5)** : séquence complète (consigne ~150 + entrée + cible)
+  médiane 324, 95ᵉ centile 601, 99ᵉ centile 930, maximum 1 186 ; 0,6 % au-delà de 1 024.
+  → **Décision** : longueur maximale 1 024 à l'entraînement (les ~5 reçus plus longs sont
+  écartés de l'entraînement, jamais de l'évaluation).
+- **Train et validation** se ressemblent sur la présence des champs ; la validation a des reçus
+  un peu plus courts (99ᵉ centile 559 contre 930 jetons).
+
+### Schéma (`src/receipt_distill/schema.py`)
+- **Deux niveaux** : `ExtractionBrute`, ce que le modèle produit (valeurs **recopiées** telles
+  qu'écrites, en chaînes) ; `Recu`, la version normalisée (montants en roupies entières,
+  quantités décimales), utilisée pour l'évaluation et l'API.
+- **Pourquoi recopier** : 99 % des valeurs figurent mot pour mot dans le texte ; la conversion
+  (point des milliers ou décimal) est faite par du code testé, pas par le modèle ; on peut
+  mesurer l'exactitude sur la chaîne brute et sur la valeur.
+- **Toutes les clés obligatoires**, `null` si absent, **ordre fixe** (grammaire de llama.cpp) ;
+  `extra="forbid"` refuse toute clé inventée.
+- **Champs** : articles (nom, quantité, prix unitaire, prix de la ligne, remise, sous-articles),
+  sous-total, remise, service, taxe, autres frais, total, espèces, carte, paiement électronique,
+  rendu. Écartés : compteurs d'articles, articles annulés (1 cas).
+- **Remise par article ajoutée** en préparant la normalisation : 90 occurrences dans
+  l'entraînement, et elle explique 19 écarts arithmétiques.
+- Les descriptions des champs passent dans le JSON Schema, donc dans la consigne du professeur :
+  `prix` y est défini comme le montant de la ligne (correction de l'erreur du reçu 9).
+
+### Normalisation (`src/receipt_distill/donnees/normalisation.py`)
+- `depuis_cord` : gt_parse → `ExtractionBrute` (renommage des clés, valeurs recopiées, première
+  valeur gardée quand CORD donne une liste). `normaliser` : `ExtractionBrute` → `Recu`.
+- **Règle des montants** : préfixes et signes retirés ; séparateur suivi de 1 ou 2 chiffres en
+  fin = décimales (arrondies) ; séparateurs restants = milliers, groupes de 3 chiffres exigés,
+  sinon `null` (forme ambiguë). Remise et rendu en valeur positive ; les autres montants gardent
+  leur signe (un arrondi peut être négatif).
+- **Quantités** : premier nombre trouvé, point ou virgule = séparateur décimal.
+- **Rien ne plante** : toute valeur non convertible devient `null` et est journalisée.
+- **Bilan sur train + validation (900 reçus)** : 832 sans aucune alerte ; 59 listes réduites à
+  leur première valeur ; 9 centimes non nuls arrondis ; 19 valeurs illisibles, toutes de vraies
+  anomalies d'annotation (« --- », « O », « Rp 57,0000 », « 30.273 200 », un nom de plat à la
+  place d'une quantité).
+- **Correction en cours de route** : la règle initiale ne reconnaissait que 2 décimales ;
+  « 39,200.0 » était déclaré illisible. Étendue à 1 ou 2 décimales.
+
+### Étiquetage par le professeur (`src/receipt_distill/professeur.py`, `uv run poe etiqueter`)
+- **Consigne système fixe** : liste des clés dans l'ordre, définitions des champs (dont `prix` =
+  montant de la ligne), règles (recopier tel quel, null si absent, ne rien inventer, vocabulaire
+  indonésien), puis **un exemple complet** : `train-764` et sa vraie réponse. Ce reçu n'est
+  jamais étiqueté (le professeur aurait la réponse sous les yeux).
+- **Réglages** : `reasoning_effort="low"`, `temperature=0`.
+- **Cache** : un fichier par reçu dans `data/professeur/<partie>/` (réponse brute, usage, durée,
+  date, modèle, empreinte de la consigne, validité, erreur). Le script saute les reçus déjà faits
+  avec la même consigne et refait ceux d'une ancienne version : il est relançable sans rien
+  payer deux fois.
+- **Quota** : pause calculée après chaque appel pour rester sous 8 000 tokens par minute ; attente
+  et nouvel essai sur une limite par minute ; arrêt propre quand le quota du jour est atteint.
+- **Réponses invalides** gardées avec leur erreur : le taux de réponses valides du professeur est
+  une mesure en soi.
+
+#### Mode strict abandonné, sous-ensemble de 400 reçus (décision B)
+- **Mesure en mode strict** (`json_schema`) sur 2 reçus : 3 338 et 2 587 tokens, soit ~70 reçus
+  par jour et 11 à 12 jours pour 800 reçus. Le schéma ajouté par Groq à chaque requête pèse à lui
+  seul ~1 000 tokens.
+- **Hypothèse du rapport non vérifiée** : aucun token en cache n'est signalé par Groq
+  (`prompt_tokens_details: null`) ; la consigne est payée à chaque appel.
+- **Décision** : mode JSON simple (`json_object`), la forme étant décrite dans la consigne et
+  vérifiée par Pydantic au retour ; mesuré à 2 200 et 1 645 tokens sur les mêmes reçus (−35 %),
+  soit ~100 reçus par jour.
+- **400 reçus d'entraînement** tirés au hasard (graine 0, l'exemple exclu), soit ~4 jours. Le
+  modèle principal s'entraîne sur les vraies étiquettes ; celles du professeur ne servent qu'à
+  mesurer ses erreurs (±3 points environ sur 400 reçus) et à l'expérience « professeur contre
+  vraies étiquettes », menée sur ce même sous-ensemble pour une comparaison à armes égales.
+- **Effet secondaire assumé** : sans schéma imposé, le taux de réponses valides devient une vraie
+  mesure au lieu d'un 100 % garanti.
+- **JSON mal formé** : en mode `json_object`, Groq vérifie la syntaxe et refuse lui-même un JSON
+  invalide (erreur 400, code `json_validate_failed`, texte généré dans `failed_generation`). Premier
+  cas observé sur `train-133` (`"sous_articles[]` au lieu de `"sous_articles":[]`). Ce refus est
+  enregistré comme réponse invalide, sans nouvel essai, pour que le taux d'échec du professeur
+  reste mesuré honnêtement ; les tokens de ces appels ne sont pas rapportés par Groq.
+
+### Générateur de reçus synthétiques
+
+#### Vocabulaire (CORD train uniquement)
+- Tout ce que le générateur tire vient de CORD train : 1 817 paires (nom, prix unitaire),
+  libellés de chaque champ, styles de montant, formes de quantité, taux de présence. Un reçu de
+  validation ou de test fait échouer la construction (aucune fuite vers l'évaluation).
+- Prix unitaires inférieurs à 100 roupies écartés (erreurs d'annotation, ex. un article à 1).
+
+#### Reçus propres
+- **Dispositions des articles** mesurées sur 756 reçus : `Q N P` 50 %, `N / Q U P` 19 %,
+  `N P` 15 %, `N Q P` 7 %, `N Q U P` 6 %, `Q N U P` 3 % ; une par reçu, comme le style des
+  montants et la forme des quantités.
+- **Texte et vérité écrits ensemble**, avec les mêmes chaînes : la vérité est juste par
+  construction et chaque valeur figure telle quelle dans le texte.
+- **Arithmétique cohérente** : prix = quantité x prix unitaire ; remise 5, 10 ou 20 % ;
+  service 5 ou 10 % ; taxe PB1 10 % non arrondie ; arrondi final ; un seul moyen de paiement
+  (espèces 65 %, aucun 15 %, carte 15 %, électronique 6 %), billets plausibles et rendu exact.
+- **Ligne parasite** (`Total Item: 3`, 30 % des reçus) : hors schéma, le modèle apprend à
+  l'ignorer.
+- **Pas d'incohérences volontaires** (remises par article, prix TTC) : les 800 reçus réels les
+  apportent.
+- Un seul `random.Random(graine)` pour tout le lot : même graine, mêmes reçus.
