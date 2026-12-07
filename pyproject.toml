@@ -65,3 +65,4 @@ typecheck = "mypy src"
 test = "pytest"
 check = ["lint", "format-check", "typecheck", "test"]
 extraire-cord = "python scripts/extraire_cord.py"
+etiqueter = "python scripts/etiqueter.py"

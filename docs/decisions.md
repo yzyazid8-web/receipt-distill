@@ -147,3 +147,34 @@ Chaque choix : ce que c'est, pourquoi, ce qu'il faut savoir. Les « ref N » ren
   place d'une quantité).
 - **Correction en cours de route** : la règle initiale ne reconnaissait que 2 décimales ;
   « 39,200.0 » était déclaré illisible. Étendue à 1 ou 2 décimales.
+
+### Étiquetage par le professeur (`src/receipt_distill/professeur.py`, `uv run poe etiqueter`)
+- **Consigne système fixe** : liste des clés dans l'ordre, définitions des champs (dont `prix` =
+  montant de la ligne), règles (recopier tel quel, null si absent, ne rien inventer, vocabulaire
+  indonésien), puis **un exemple complet** : `train-764` et sa vraie réponse. Ce reçu n'est
+  jamais étiqueté (le professeur aurait la réponse sous les yeux).
+- **Réglages** : `reasoning_effort="low"`, `temperature=0`.
+- **Cache** : un fichier par reçu dans `data/professeur/<partie>/` (réponse brute, usage, durée,
+  date, modèle, empreinte de la consigne, validité, erreur). Le script saute les reçus déjà faits
+  avec la même consigne et refait ceux d'une ancienne version : il est relançable sans rien
+  payer deux fois.
+- **Quota** : pause calculée après chaque appel pour rester sous 8 000 tokens par minute ; attente
+  et nouvel essai sur une limite par minute ; arrêt propre quand le quota du jour est atteint.
+- **Réponses invalides** gardées avec leur erreur : le taux de réponses valides du professeur est
+  une mesure en soi.
+
+#### Mode strict abandonné, sous-ensemble de 400 reçus (décision B)
+- **Mesure en mode strict** (`json_schema`) sur 2 reçus : 3 338 et 2 587 tokens, soit ~70 reçus
+  par jour et 11 à 12 jours pour 800 reçus. Le schéma ajouté par Groq à chaque requête pèse à lui
+  seul ~1 000 tokens.
+- **Hypothèse du rapport non vérifiée** : aucun token en cache n'est signalé par Groq
+  (`prompt_tokens_details: null`) ; la consigne est payée à chaque appel.
+- **Décision** : mode JSON simple (`json_object`), la forme étant décrite dans la consigne et
+  vérifiée par Pydantic au retour ; mesuré à 2 200 et 1 645 tokens sur les mêmes reçus (−35 %),
+  soit ~100 reçus par jour.
+- **400 reçus d'entraînement** tirés au hasard (graine 0, l'exemple exclu), soit ~4 jours. Le
+  modèle principal s'entraîne sur les vraies étiquettes ; celles du professeur ne servent qu'à
+  mesurer ses erreurs (±3 points environ sur 400 reçus) et à l'expérience « professeur contre
+  vraies étiquettes », menée sur ce même sous-ensemble pour une comparaison à armes égales.
+- **Effet secondaire assumé** : sans schéma imposé, le taux de réponses valides devient une vraie
+  mesure au lieu d'un 100 % garanti.
