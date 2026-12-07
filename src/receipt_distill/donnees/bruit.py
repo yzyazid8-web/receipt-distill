@@ -1,6 +1,7 @@
 """Bruit de type OCR sur les reçus : caractères des mots, la vérité suit le texte."""
 
 import random
+from dataclasses import asdict, dataclass
 from typing import Any
 
 from receipt_distill.donnees.exploration import feuilles
@@ -161,3 +162,51 @@ def inverser(
         else:
             i += 1
     return sortie, n
+
+
+# assemblage
+
+
+@dataclass(frozen=True)
+class Reglages:
+    """Taux de bruit : part des mots abîmés, puis probabilité par ligne ou paire de lignes."""
+
+    mots: float = 0.05
+    coupures: float = 0.02
+    fusions: float = 0.02
+    inversions: float = 0.02
+
+
+def bruiter(
+    recu: dict[str, Any], rng: random.Random, reglages: Reglages = Reglages()
+) -> dict[str, Any]:
+    """Copie bruitée d'un reçu (réel ou synthétique) ; la vérité suit, le bruit est tracé."""
+    # caractères : mêmes remplacements dans le texte, les lignes annotées et les noms
+    remplacements = tirer_remplacements(recu["texte"], recu["gt_parse"], rng, reglages.mots)
+    texte = remplacer_mots(recu["texte"], remplacements)
+    gt = remplacer_noms(recu["gt_parse"], remplacements)
+    annotees = [
+        {**ligne, "texte": remplacer_mots(ligne["texte"], remplacements)}
+        for ligne in recu["lignes"]
+    ]
+
+    # structure : coupures, fusions, inversions, sur les valeurs déjà bruitées
+    lignes = texte.split("\n")
+    lignes, coupures = couper(lignes, [v for _, v in feuilles(gt)], rng, reglages.coupures)
+    lignes, fusions = fusionner(lignes, rng, reglages.fusions)
+    lignes, inversions = inverser(lignes, noms_du_menu(gt), rng, reglages.inversions)
+
+    return {
+        **recu,
+        "id": f"{recu['id']}-b",
+        "texte": "\n".join(lignes),
+        "gt_parse": gt,
+        "lignes": annotees,
+        "bruit": {
+            "mots": remplacements,
+            "coupures": coupures,
+            "fusions": fusions,
+            "inversions": inversions,
+            "reglages": asdict(reglages),
+        },
+    }

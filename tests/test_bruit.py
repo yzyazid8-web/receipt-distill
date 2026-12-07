@@ -3,12 +3,15 @@
 import random
 
 import pytest
+from fabriques import vocab
 
 from receipt_distill.donnees.bruit import (
     GROUPES,
     LETTRE_CHIFFRE,
+    Reglages,
     abimer_mot,
     admissible,
+    bruiter,
     couper,
     coupures_possibles,
     fusionner,
@@ -21,6 +24,8 @@ from receipt_distill.donnees.bruit import (
 )
 from receipt_distill.donnees.exploration import feuilles
 from receipt_distill.donnees.normalisation import depuis_cord, normaliser
+from receipt_distill.donnees.synthetique import generer_lot
+from receipt_distill.donnees.vocabulaire import construire
 
 TEXTE = "2 x NASI PUTIH 10,000\nES TEH\nLess Ice\nTOTAL Rp 15,000\nCASH 20,000\nKembali 5,000"
 GT = {
@@ -194,3 +199,75 @@ def test_structure_garde_valeurs_et_ordre() -> None:
         texte = "\n".join(lignes)
         assert all(v in texte for v in VALEURS), graine
         assert ordre_des_noms(texte) == ["NASI PUTIH", "ES TEH"], graine
+
+
+# assemblage
+
+RECU = {"id": "train-001", "partie": "train", "texte": TEXTE, "gt_parse": GT, "lignes": []}
+FORTS = Reglages(mots=0.3, coupures=0.3, fusions=0.3, inversions=0.3)
+
+
+def test_bruiter_sans_bruit() -> None:
+    """Réglages à 0 : même texte, même vérité ; seuls l'identifiant et la trace changent."""
+    copie = bruiter(RECU, random.Random(0), Reglages(0, 0, 0, 0))
+    assert copie["id"] == "train-001-b"
+    assert copie["partie"] == "train"
+    assert (copie["texte"], copie["gt_parse"]) == (TEXTE, GT)
+    assert copie["bruit"] == {
+        "mots": {},
+        "coupures": 0,
+        "fusions": 0,
+        "inversions": 0,
+        "reglages": {"mots": 0, "coupures": 0, "fusions": 0, "inversions": 0},
+    }
+
+
+def test_bruiter_deterministe_et_sans_effet_sur_l_original() -> None:
+    """Même graine, même copie ; le reçu d'origine n'est pas modifié."""
+    avant = repr(RECU)
+    assert bruiter(RECU, random.Random(3), FORTS) == bruiter(RECU, random.Random(3), FORTS)
+    assert repr(RECU) == avant
+
+
+def test_bruiter_trace_coherente() -> None:
+    """La trace dit ce qui a changé : mots abîmés présents, nombre de lignes cohérent."""
+    for graine in range(200):
+        copie = bruiter(RECU, random.Random(graine), FORTS)
+        trace = copie["bruit"]
+        # un mot abîmé avec une espace en trop peut ensuite être coupé, voire ses morceaux
+        # éloignés par une inversion : chaque morceau doit rester un mot du texte
+        mots_du_texte = set(copie["texte"].split())
+        for abime in trace["mots"].values():
+            assert set(abime.split()) <= mots_du_texte
+        lignes = len(TEXTE.split("\n")) + trace["coupures"] - trace["fusions"]
+        assert len(copie["texte"].split("\n")) == lignes
+
+
+def test_bruiter_garde_valeurs_montants_et_ordre() -> None:
+    """Sur 300 graines : recopie, montants et quantités intacts, ordre des articles conservé."""
+    reference = normaliser(depuis_cord(GT)[0])[0]
+    for graine in range(300):
+        copie = bruiter(RECU, random.Random(graine), FORTS)
+        assert all(v in copie["texte"] for _, v in feuilles(copie["gt_parse"])), graine
+        recu = normaliser(depuis_cord(copie["gt_parse"])[0])[0]
+        assert recu.total == reference.total
+        assert [(a.quantite, a.prix) for a in recu.articles] == [
+            (a.quantite, a.prix) for a in reference.articles
+        ]
+        noms = [a.nom or "" for a in recu.articles]
+        assert sorted(noms, key=copie["texte"].find) == noms, graine
+
+
+def test_bruiter_lot_synthetique() -> None:
+    """Sur 300 reçus synthétiques bruités : recopie et normalisation sans alerte."""
+    for recu in generer_lot(vocab(), 300):
+        copie = bruiter(recu, random.Random(recu["id"]), FORTS)
+        assert all(v in copie["texte"] for _, v in feuilles(copie["gt_parse"])), recu["id"]
+        brut, journal = depuis_cord(copie["gt_parse"])
+        assert journal == normaliser(brut)[1] == [], recu["id"]
+
+
+def test_vocabulaire_refuse_les_copies_bruitees() -> None:
+    """Le vocabulaire ne se construit que sur des reçus propres."""
+    with pytest.raises(ValueError, match="sans bruit"):
+        construire([bruiter(RECU, random.Random(0))])
