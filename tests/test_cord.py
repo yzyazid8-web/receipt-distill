@@ -1,8 +1,9 @@
-"""Tests de la reconstruction du texte OCR de CORD."""
+"""Tests de la reconstruction du texte OCR de CORD et de l'écriture des fichiers."""
 
 import json
+from pathlib import Path
 
-from receipt_distill.donnees.cord import texte_ocr
+from receipt_distill.donnees.cord import ecrire_jsonl, texte_ocr
 
 
 def _mot(texte: str, ligne: int, x: int, y: int) -> dict:
@@ -41,3 +42,13 @@ def test_enregistrement_et_relecture(tmp_path) -> None:
 
     (tmp_path / "train.jsonl").write_text(json.dumps(rec) + "\n", encoding="utf-8")
     assert charger(tmp_path, "train") == [rec]
+
+
+def test_ecrire_jsonl(tmp_path: Path) -> None:
+    """Un reçu par ligne, relu à l'identique ; empreinte stable pour un même contenu."""
+    recus = [{"id": "a", "texte": "NASI"}, {"id": "b", "texte": "ÉTÉ"}]
+    infos = ecrire_jsonl(tmp_path / "x.jsonl", recus)
+    assert infos["recus"] == 2
+    lignes = (tmp_path / "x.jsonl").read_text(encoding="utf-8").splitlines()
+    assert [json.loads(ligne) for ligne in lignes] == recus
+    assert ecrire_jsonl(tmp_path / "y.jsonl", recus)["sha256"] == infos["sha256"]

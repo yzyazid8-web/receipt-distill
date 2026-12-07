@@ -206,3 +206,28 @@ Chaque choix : ce que c'est, pourquoi, ce qu'il faut savoir. Les « ref N » ren
 - **Pas d'incohérences volontaires** (remises par article, prix TTC) : les 800 reçus réels les
   apportent.
 - Un seul `random.Random(graine)` pour tout le lot : même graine, mêmes reçus.
+
+### Bruit de type OCR
+
+- **Pourquoi** : les textes de CORD ont été corrigés par des annotateurs, donc plus propres qu'un
+  vrai OCR ; le bruit sert à entraîner la robustesse et à la mesurer (test bruité à J4).
+- **Caractères** : confusions lettre-chiffre (O→0, S→5…), groupes de lettres (rn↔m…), caractère
+  perdu ou doublé, espace en trop. Un dictionnaire de remplacement par reçu est appliqué au texte
+  et aux noms de la vérité : la règle « recopie tel quel » reste vraie.
+- **Montants et quantités jamais modifiés** : aucun mot contenant un chiffre n'est touché, ni
+  aucun mot d'une valeur autre qu'un nom (`Rp`, `x`). Le bruit « sûr » sur les montants prévu au
+  départ est abandonné (risque de désaccord texte / vérité pour un gain faible).
+- **Structure** : coupure de ligne (jamais au milieu d'une valeur), fusion de lignes voisines,
+  inversion de lignes voisines (jamais deux lignes du menu : l'ordre des articles est gardé).
+- **Réglages par défaut** : 5 % des mots, 2 % par opération de structure ; sur CORD train,
+  59 % des reçus sont modifiés (449 mots, 119 coupures, 121 fusions, 85 inversions pour 800
+  reçus). Calibrage final sur la validation, jamais sur le test.
+- **Trace** : chaque copie (`id` suffixé `-b`) garde ses remplacements et le nombre de chaque
+  opération, pour mesurer la robustesse par type de bruit.
+- **Limite** : bruit simulé, pas un vrai OCR.
+- **Copies restées identiques écartées (décision A)** : avec les réglages par défaut, environ
+  40 % des copies ne subissent aucun bruit ; les garder créerait des doublons des reçus propres.
+  `uv run poe synthetique` écrit dans `data/synthetique/` : 800 reçus synthétiques, 479 copies
+  synthétiques bruitées, 456 copies bruitées de CORD train, et un manifeste (graine, réglages,
+  révision CORD, effectifs, copies écartées, SHA-256). Deux exécutions donnent des fichiers
+  identiques. Le test bruité (`--test`) ne sera produit qu'à J4, pour l'évaluation seulement.
