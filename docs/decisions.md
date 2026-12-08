@@ -258,3 +258,15 @@ Chaque choix : ce que c'est, pourquoi, ce qu'il faut savoir. Les « ref N » ren
   `donut/util.py` seul, qui contient l'évaluateur intact.
 - **Limite** : ces scores partent du texte lu et corrigé, pas de l'image ; ils ne sont pas
   comparables à ceux publiés pour Donut.
+
+### Format unique des prédictions et script d'évaluation
+- Chaque système produit un JSONL `{id, reponse}` (réponse brute) ; `uv run poe evaluer`
+  calcule tout et écrit `data/evaluations/<système>.json` (complet, réutilisable comme
+  référence) et `.md` (lisible).
+- Un reçu sans prédiction compte faux ; une prédiction pour un reçu inconnu est refusée. Le mode
+  `--seulement-predits` (reçus sans prédiction écartés) sert aux essais partiels, jamais à un
+  résultat, et le rapport le signale.
+- Une réponse entourée de texte ou d'un bloc ```json est lue après nettoyage ; le taux de JSON
+  lu sans nettoyage est rapporté à part.
+- `--reference` ajoute la comparaison appariée (écarts avec IC par bootstrap, McNemar exact) ;
+  les copies bruitées sont analysées par type de bruit d'après leur trace.

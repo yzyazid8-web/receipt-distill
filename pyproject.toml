@@ -74,4 +74,6 @@ check = ["lint", "format-check", "typecheck", "test"]
 extraire-cord = "python scripts/extraire_cord.py"
 etiqueter = "python scripts/etiqueter.py"
 synthetique = "python scripts/generer_synthetique.py"
+evaluer = "python scripts/evaluer.py"
+predictions-professeur = "python scripts/predictions_professeur.py"
 reference-donut = "uv run --group reference pytest -m reference tests/test_donut_reference.py"
