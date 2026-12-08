@@ -245,3 +245,16 @@ Chaque choix : ce que c'est, pourquoi, ce qu'il faut savoir. Les « ref N » ren
   (JSON de l'extraction brute, toutes les clés présentes), la séquence a une médiane de
   383 jetons et dépasse 1 024 jetons pour 1,9 % des reçus réels (3,5 % des copies bruitées) ;
   l'EDA, qui mesurait le `gt_parse` de CORD, sous-estimait la cible.
+
+## J4 - Harnais d'évaluation
+
+### Métriques de Donut vérifiées contre le code original
+- TED-acc et F1 de Donut réécrits d'après le `JSONParseEvaluator` (distance d'arbres de
+  Zhang-Shasha via `zss`, Levenshtein écrit à la main).
+- **Vérification** : `uv run poe reference-donut` compare nos résultats à ceux du code original
+  (`donut-python`, groupe de dépendances `reference` avec `torch` CPU, hors CI) sur 300 paires
+  prédiction / vérité variées : écarts nuls (< 1e-9) sur chaque TED-acc et sur le F1 du jeu.
+- `donut/__init__.py` importe le modèle, incompatible avec transformers 5 : on charge
+  `donut/util.py` seul, qui contient l'évaluateur intact.
+- **Limite** : ces scores partent du texte lu et corrigé, pas de l'image ; ils ne sont pas
+  comparables à ceux publiés pour Donut.

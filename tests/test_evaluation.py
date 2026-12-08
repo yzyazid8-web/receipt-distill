@@ -123,7 +123,7 @@ def test_reponse_parfaite() -> None:
     assert all(r["champs"].values()) and all(r["champs_bruts"].values())
     assert r["coherent"] is True
     a = agreger([r])
-    assert a["f1_champs"] == a["f1_articles"] == 1.0
+    assert a["f1_champs"] == a["f1_articles"] == a["f1_donut"] == a["ted_acc"] == 1.0
 
 
 def test_meme_montant_autre_ecriture() -> None:
@@ -139,6 +139,7 @@ def test_reponse_invalide_tout_faux() -> None:
     assert not r["json_valide"] and not r["recu_correct"] and not r["total_correct"]
     assert not any(r["champs"].values())
     assert r["coherent"] is None
+    assert r["ted_acc"] == 0.0
     # 5 champs non nuls manqués, 2 articles manqués
     assert r["compteur"]["champs.fn"] == 5 and r["compteur"]["articles.fn"] == 2
 
