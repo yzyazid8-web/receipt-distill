@@ -14,6 +14,7 @@ dependencies = [
     "pydantic>=2.14.4",
     "python-dotenv>=1.2.4",
     "scipy>=1.17.1",
+    "zss>=1.2.0",
 ]
 
 [build-system]
@@ -39,7 +40,9 @@ ignore_missing_imports = true
 check_untyped_defs = true
 
 [tool.pytest.ini_options]
-addopts = "-q"
+# les tests marqués « reference » (Donut original, 3 min) ne tournent que via poe reference-donut
+addopts = "-q -m 'not reference'"
+markers = ["reference: comparaison avec le code original de Donut (groupe reference)"]
 testpaths = ["tests"]
 
 [dependency-groups]
@@ -56,6 +59,9 @@ explo = [
     "pandas>=3.1.2",
     "transformers>=5.26.0",
 ]
+reference = [
+    "donut-python>=1.0.9",
+]
 
 # mêmes commandes en local et dans la CI : `uv run poe check`
 [tool.poe.tasks]
@@ -68,3 +74,4 @@ check = ["lint", "format-check", "typecheck", "test"]
 extraire-cord = "python scripts/extraire_cord.py"
 etiqueter = "python scripts/etiqueter.py"
 synthetique = "python scripts/generer_synthetique.py"
+reference-donut = "uv run --group reference pytest -m reference tests/test_donut_reference.py"

@@ -11,6 +11,7 @@ from receipt_distill.evaluation.comparaison import (
     nom_souple,
     verite,
 )
+from receipt_distill.evaluation.donut import comptes_f1, ted_acc
 from receipt_distill.schema import Article, Recu
 
 # sous-champs d'article comptés en F1, plus le nom comparé souplement
@@ -84,6 +85,10 @@ def evaluer_recu(reponse: str, gt: dict[str, Any]) -> dict[str, Any]:
     compteur["articles.fp"] += len(predits) - compteur["articles.vp"]
     compteur["articles.fn"] += len(vrai.articles) - compteur["articles.vp"]
 
+    # métriques de Donut, sur l'extraction brute (réponse invalide : JSON vide)
+    predit_json = predit_brut.model_dump() if predit_brut else {}
+    compteur["donut.vp"], compteur["donut.fp_fn"] = comptes_f1(predit_json, vrai_brut.model_dump())
+
     return {
         "json_valide": predit is not None,
         "json_sans_nettoyage": predit is not None and sans_nettoyage,
@@ -92,6 +97,7 @@ def evaluer_recu(reponse: str, gt: dict[str, Any]) -> dict[str, Any]:
         "recu_correct": predit == vrai,
         "total_correct": predit is not None and predit.total == vrai.total,
         "coherent": coherent(predit) if predit else None,
+        "ted_acc": ted_acc(predit_json, vrai_brut.model_dump()),
         "compteur": dict(compteur),
     }
 
@@ -132,4 +138,7 @@ def agreger(resultats: list[dict[str, Any]]) -> dict[str, Any]:
         "f1_articles": f1_de("articles"),
         "f1_sous_champs": {c: f1_de(c) for c in SOUS_CHAMPS},
         "coherence": sum(coherences) / len(coherences) if coherences else None,
+        "ted_acc": sum(r["ted_acc"] for r in resultats) / n,
+        # F1 de Donut : VP / (VP + (FP + FN) / 2) = f1() avec FP + FN regroupés
+        "f1_donut": f1(total["donut.vp"], total["donut.fp_fn"], 0),
     }
