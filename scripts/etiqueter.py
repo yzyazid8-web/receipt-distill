@@ -10,11 +10,9 @@ import groq
 from dotenv import load_dotenv
 
 from receipt_distill.donnees.cord import charger
-from receipt_distill.donnees.normalisation import depuis_cord
 from receipt_distill.professeur import (
-    ID_EXEMPLE,
     a_faire,
-    consigne,
+    consigne_depuis,
     empreinte,
     enregistrer,
     etiqueter,
@@ -34,9 +32,7 @@ DONNEES = Path("data/cord")
 CACHE = Path("data/professeur") / args.partie
 
 # consigne construite à partir du reçu d'exemple et de sa vraie réponse
-recus_train = {r["id"]: r for r in charger(DONNEES, "train")}
-exemple = recus_train[ID_EXEMPLE]
-systeme = consigne(exemple["texte"], depuis_cord(exemple["gt_parse"])[0])
+systeme = consigne_depuis(charger(DONNEES, "train"))
 
 # sous-ensemble fixe (graine 0) : les mêmes reçus d'un jour à l'autre
 recus = sous_ensemble(charger(DONNEES, args.partie), args.nombre)
