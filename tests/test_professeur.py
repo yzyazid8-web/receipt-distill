@@ -12,10 +12,12 @@ from receipt_distill.professeur import (
     REGLES,
     a_faire,
     consigne,
+    consigne_depuis,
     empreinte,
     enregistrer,
     etiqueter,
     format_reponse,
+    messages,
     pause_apres,
     schema_strict,
     sous_ensemble,
@@ -160,3 +162,20 @@ def test_autre_erreur_400_remontee() -> None:
     """Une autre erreur 400 (requête mal construite) n'est pas masquée."""
     with pytest.raises(groq.BadRequestError):
         etiqueter(ClientQuiRefuse("autre"), "consigne", {"id": "t-1", "texte": "x"})
+
+
+def test_consigne_depuis_et_messages() -> None:
+    """Consigne standard prise sur le reçu d'exemple ; messages identiques pour tous les modèles."""
+    exemple = {
+        "id": ID_EXEMPLE,
+        "texte": "TOTAL 8,000",
+        "gt_parse": {"total": {"total_price": "8,000"}},
+    }
+    autre = {"id": "train-000", "texte": "AUTRE", "gt_parse": {}}
+    systeme = consigne_depuis([autre, exemple])
+    assert "TOTAL 8,000" in systeme and "AUTRE" not in systeme
+    assert '"total":"8,000"' in systeme
+    assert messages(systeme, "texte du reçu") == [
+        {"role": "system", "content": systeme},
+        {"role": "user", "content": "texte du reçu"},
+    ]
