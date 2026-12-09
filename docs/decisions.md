@@ -270,3 +270,14 @@ Chaque choix : ce que c'est, pourquoi, ce qu'il faut savoir. Les « ref N » ren
   lu sans nettoyage est rapporté à part.
 - `--reference` ajoute la comparaison appariée (écarts avec IC par bootstrap, McNemar exact) ;
   les copies bruitées sont analysées par type de bruit d'après leur trace.
+
+### Références avant entraînement (Kaggle)
+- Script `kaggle/references/references.py`, envoyé par la CLI Kaggle (GPU T4, accès Internet) :
+  il installe le paquet depuis GitHub (`main`) et lit CORD depuis le Hub à la révision figée.
+- Élèves de base Qwen2.5-0.5B et 1.5B Instruct, avec exactement la consigne et les messages du
+  professeur (`consigne_depuis`, `messages`, partagés) ; décodage glouton, fp16, lots de 8,
+  1 536 jetons au plus ; validation et test au format unique.
+- Mémorisation : moitié d'un reçu donnée en jetons (pas de re-tokenisation à la coupure), part de
+  la suite reproduite mot pour mot ; témoin : 100 reçus synthétiques jamais vus.
+- Constat pour J5 : avec l'exemple complet, l'invite fait environ 1 000 jetons ; l'élève
+  fine-tuné aura besoin d'une consigne courte.
