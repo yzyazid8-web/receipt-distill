@@ -305,3 +305,13 @@ Chaque choix : ce que c'est, pourquoi, ce qu'il faut savoir. Les « ref N » ren
   écarterait des reçus difficiles mais justes.
 - Résultat sur les 400 étiquettes de train : 390 gardées ; 4 invalides, 5 quantités « 1 »
   inventées alors que le reçu n'en imprime pas, 1 prix halluciné.
+
+### Copies bruitées des reçus du professeur (`bruiter_etiquette`, `etiquettes_bruitees`)
+- Le bruit existant est réutilisé tel quel : l'étiquette est convertie en vérité au format CORD
+  (`vers_cord`), puis les remplacements de mots tirés pour le texte sont appliqués aux noms de
+  l'étiquette (`renommer`). Montants et quantités ne changent jamais.
+- Filet de sécurité : une copie est écartée si une valeur de l'étiquette ne figure plus dans le
+  texte bruité (cas d'un nom sur deux lignes séparées par une inversion).
+- Essai sur les 390 étiquettes gardées : 229 copies, 160 restées identiques (écartées),
+  1 perdue (`train-194`, nom sur deux lignes séparées par une inversion). Les chiffres
+  définitifs, avec leur graine, seront dans le manifeste du jeu d'entraînement.
