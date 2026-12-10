@@ -108,12 +108,12 @@ Chaque choix : ce que c'est, pourquoi, ce qu'il faut savoir. Les « ref N » ren
   reçus corrects.
 - **Valeurs présentes mot pour mot dans le texte** : 99 % → l'extraction est presque toujours
   possible ; le contrôle « valeur absente du texte » est un bon filtre anti-hallucination.
-- **Longueur en jetons (tokenizer Qwen2.5)** : séquence complète (consigne ~150 + entrée + cible)
+- **Longueur en tokens (tokenizer Qwen2.5)** : séquence complète (consigne ~150 + entrée + cible)
   médiane 324, 95ᵉ centile 601, 99ᵉ centile 930, maximum 1 186 ; 0,6 % au-delà de 1 024.
   → **Décision** : longueur maximale 1 024 à l'entraînement (les ~5 reçus plus longs sont
   écartés de l'entraînement, jamais de l'évaluation).
 - **Train et validation** se ressemblent sur la présence des champs ; la validation a des reçus
-  un peu plus courts (99ᵉ centile 559 contre 930 jetons).
+  un peu plus courts (99ᵉ centile 559 contre 930 tokens).
 
 ### Schéma (`src/receipt_distill/schema.py`)
 - **Deux niveaux** : `ExtractionBrute`, ce que le modèle produit (valeurs **recopiées** telles
@@ -243,7 +243,7 @@ Chaque choix : ce que c'est, pourquoi, ce qu'il faut savoir. Les « ref N » ren
   remplacements réalistes (`TOTAL` → `T0TAL`, `CASH` → `CA5H`).
 - **Longueur, constat à trancher avant l'entraînement** : mesurée sur la vraie cible
   (JSON de l'extraction brute, toutes les clés présentes), la séquence a une médiane de
-  383 jetons et dépasse 1 024 jetons pour 1,9 % des reçus réels (3,5 % des copies bruitées) ;
+  383 tokens et dépasse 1 024 tokens pour 1,9 % des reçus réels (3,5 % des copies bruitées) ;
   l'EDA, qui mesurait le `gt_parse` de CORD, sous-estimait la cible.
 
 ## J4 - Harnais d'évaluation
@@ -276,10 +276,10 @@ Chaque choix : ce que c'est, pourquoi, ce qu'il faut savoir. Les « ref N » ren
   il installe le paquet depuis GitHub (`main`) et lit CORD depuis le Hub à la révision figée.
 - Élèves de base Qwen2.5-0.5B et 1.5B Instruct, avec exactement la consigne et les messages du
   professeur (`consigne_depuis`, `messages`, partagés) ; décodage glouton, fp16, lots de 8,
-  1 536 jetons au plus ; validation et test au format unique.
-- Mémorisation : moitié d'un reçu donnée en jetons (pas de re-tokenisation à la coupure), part de
+  1 536 tokens au plus ; validation et test au format unique.
+- Mémorisation : moitié d'un reçu donnée en tokens (pas de re-tokenisation à la coupure), part de
   la suite reproduite mot pour mot ; témoin : 100 reçus synthétiques jamais vus.
-- Constat pour J5 : avec l'exemple complet, l'invite fait environ 1 000 jetons ; l'élève
+- Constat pour J5 : avec l'exemple complet, le prompt fait environ 1 000 tokens ; l'élève
   fine-tuné aura besoin d'une consigne courte.
 
 ## J5 - Données d'entraînement
@@ -291,9 +291,9 @@ Chaque choix : ce que c'est, pourquoi, ce qu'il faut savoir. Les « ref N » ren
 - **Composition** : environ moitié réel, moitié synthétique. Les copies bruitées du réel sont
   refaites à partir des reçus du professeur (les copies déjà produites portent la référence).
 - **Consigne de l'élève** : courte, sans exemple, identique à l'entraînement et en production.
-- **Format de sortie** : JSON compact, clés à null omises (un tiers de jetons générés en moins
+- **Format de sortie** : JSON compact, clés à null omises (un tiers de tokens générés en moins
   à la médiane : 107 contre 159).
-- **Longueur** : 1 024 jetons au plus ; les exemples plus longs sont écartés, jamais tronqués
+- **Longueur** : 1 024 tokens au plus ; les exemples plus longs sont écartés, jamais tronqués
   (une cible tronquée apprendrait à couper le JSON). Le test reste évalué en entier.
 - **Bruit** : réglages par défaut, non calibrés ; la validation est corrigée à la main comme le
   reste de CORD, il n'y a pas de vrai OCR à imiter.
@@ -317,11 +317,11 @@ Chaque choix : ce que c'est, pourquoi, ce qu'il faut savoir. Les « ref N » ren
   définitifs, avec leur graine, seront dans le manifeste du jeu d'entraînement.
 
 ### Consigne et format de l'élève (`src/receipt_distill/eleve.py`)
-- Consigne courte, sans exemple : 126 jetons (contre environ 1 000 pour le professeur). Elle
+- Consigne courte, sans exemple : 126 tokens (contre environ 1 000 pour le professeur). Elle
   nomme les clés dans l'ordre du schéma et demande d'omettre les informations absentes.
 - Réponse : JSON compact sans les clés à null ni les listes de sous-articles vides
-  (`exclude_defaults`). Sur les 390 étiquettes gardées : cible médiane de 99 jetons ; avec la
-  consigne et le gabarit de conversation de Qwen, séquence médiane de 315 jetons, une seule
+  (`exclude_defaults`). Sur les 390 étiquettes gardées : cible médiane de 99 tokens ; avec la
+  consigne et le chat template de Qwen, séquence médiane de 315 tokens, une seule
   au-delà de 1 024.
 - Schéma : toutes les clés sauf `articles` ont une valeur par défaut (null, ou liste vide pour
   les sous-articles). Une clé absente se lit donc comme null, pour tous les systèmes évalués.
@@ -333,8 +333,8 @@ Chaque choix : ce que c'est, pourquoi, ce qu'il faut savoir. Les « ref N » ren
 
 ### Construction du jeu d'entraînement (`uv run poe entrainement-donnees`)
 - Format : JSONL `{id, source, texte, cible}`, la cible étant déjà le JSON compact de l'élève ;
-  le gabarit de conversation est appliqué sur Kaggle.
-- Séquences de plus de 1 024 jetons écartées dans le script d'entraînement, qui tokenise de
+  le chat template est appliqué sur Kaggle.
+- Séquences de plus de 1 024 tokens écartées dans le script d'entraînement, qui tokenise de
   toute façon (environ 1 exemple sur 1 259) ; le script local reste sans `transformers`.
 - Synthétique : 400 reçus propres tirés au hasard, copies bruitées prises parmi les 400 autres
   (800 reçus synthétiques différents vus au lieu de 400 vus deux fois).
