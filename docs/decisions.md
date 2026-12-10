@@ -281,3 +281,27 @@ Chaque choix : ce que c'est, pourquoi, ce qu'il faut savoir. Les « ref N » ren
   la suite reproduite mot pour mot ; témoin : 100 reçus synthétiques jamais vus.
 - Constat pour J5 : avec l'exemple complet, l'invite fait environ 1 000 jetons ; l'élève
   fine-tuné aura besoin d'une consigne courte.
+
+## J5 - Données d'entraînement
+
+### Décisions prises avant de coder
+- **Étiquettes du réel** : celles du professeur, filtrées, pour le modèle livré (distillation) ;
+  ablation à nombre de reçus égal avec l'annotation de référence de CORD, pour mesurer le coût
+  des erreurs du professeur.
+- **Composition** : environ moitié réel, moitié synthétique. Les copies bruitées du réel sont
+  refaites à partir des reçus du professeur (les copies déjà produites portent la référence).
+- **Consigne de l'élève** : courte, sans exemple, identique à l'entraînement et en production.
+- **Format de sortie** : JSON compact, clés à null omises (un tiers de jetons générés en moins
+  à la médiane : 107 contre 159).
+- **Longueur** : 1 024 jetons au plus ; les exemples plus longs sont écartés, jamais tronqués
+  (une cible tronquée apprendrait à couper le JSON). Le test reste évalué en entier.
+- **Bruit** : réglages par défaut, non calibrés ; la validation est corrigée à la main comme le
+  reste de CORD, il n'y a pas de vrai OCR à imiter.
+
+### Filtrage des étiquettes du professeur (`src/receipt_distill/donnees/filtrage.py`)
+- Une étiquette est écartée si elle est invalide, ou si l'une de ses valeurs est introuvable
+  dans le texte du reçu, blancs ignorés (un nom peut s'étaler sur deux lignes).
+- Pas de filtre sur la cohérence arithmétique : seuls 88 % des vrais reçus sont cohérents, il
+  écarterait des reçus difficiles mais justes.
+- Résultat sur les 400 étiquettes de train : 390 gardées ; 4 invalides, 5 quantités « 1 »
+  inventées alors que le reçu n'en imprime pas, 1 prix halluciné.
