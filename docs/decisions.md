@@ -330,3 +330,20 @@ Chaque choix : ce que c'est, pourquoi, ce qu'il faut savoir. Les « ref N » ren
   test, JSON valide 77 % → 84 %, total correct 66 % → 72 %. Professeur et 1.5B inchangés.
 - `schema_strict` (mode strict de Groq, gardé pour comparaison, non utilisé) exigerait toutes
   les clés : il ne fonctionnerait plus tel quel avec ce schéma.
+
+### Construction du jeu d'entraînement (`uv run poe entrainement-donnees`)
+- Format : JSONL `{id, source, texte, cible}`, la cible étant déjà le JSON compact de l'élève ;
+  le gabarit de conversation est appliqué sur Kaggle.
+- Séquences de plus de 1 024 jetons écartées dans le script d'entraînement, qui tokenise de
+  toute façon (environ 1 exemple sur 1 259) ; le script local reste sans `transformers`.
+- Synthétique : 400 reçus propres tirés au hasard, copies bruitées prises parmi les 400 autres
+  (800 reçus synthétiques différents vus au lieu de 400 vus deux fois).
+- Ablation : mêmes textes dans les deux variantes, seules les cibles du réel changent. Une copie
+  bruitée n'est gardée que si les deux étiquettes restent lisibles dans le texte. Pour la
+  référence, on compare au texte d'origine : 24 annotations de CORD ne sont déjà pas
+  recopiables telles quelles (nom en morceaux non contigus), ce n'est pas le bruit qui les perd.
+- Résultat (graine 0) : 1 259 exemples par variante, 390 réels, 242 réels bruités (147 copies
+  identiques écartées, 1 non appariée), 400 synthétiques, 227 synthétiques bruités, soit
+  environ moitié réel, moitié synthétique. Validation : 100 reçus CORD, cible de référence.
+  Deux exécutions donnent des fichiers identiques ; le manifeste garde graine, réglages,
+  révision de CORD, empreintes des deux consignes, bilans et SHA-256.
