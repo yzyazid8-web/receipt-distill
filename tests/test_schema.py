@@ -35,11 +35,13 @@ def test_extraction_valide() -> None:
     assert brut.taxe is None
 
 
-def test_cle_manquante_refusee() -> None:
-    """Toutes les clés doivent être présentes, même à null."""
-    incomplet = {k: v for k, v in VIDE.items() if k != "rendu"}
-    with pytest.raises(ValidationError, match="rendu"):
-        ExtractionBrute.model_validate({"articles": [], **incomplet})
+def test_cle_absente_vaut_null() -> None:
+    """Une clé absente vaut null (liste vide pour les sous-articles) ; articles reste obligatoire."""
+    brut = ExtractionBrute.model_validate({"articles": [{"nom": "Ayam"}]})
+    assert brut.rendu is None
+    assert brut.articles[0].prix is None and brut.articles[0].sous_articles == []
+    with pytest.raises(ValidationError, match="articles"):
+        ExtractionBrute.model_validate({"total": "40.000"})
 
 
 def test_cle_inconnue_refusee() -> None:
@@ -69,8 +71,8 @@ def test_recu_normalise() -> None:
 
 
 def test_schema_json_ordre_et_obligation() -> None:
-    """Le JSON Schema garde l'ordre des champs et les rend tous obligatoires."""
+    """Le JSON Schema garde l'ordre des champs ; seul articles est obligatoire."""
     schema = schema_json()
     assert list(schema["properties"]) == ["articles", *VIDE]
-    assert schema["required"] == ["articles", *VIDE]
+    assert schema["required"] == ["articles"]
     assert schema["additionalProperties"] is False

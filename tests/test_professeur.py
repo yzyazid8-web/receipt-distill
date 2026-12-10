@@ -88,11 +88,11 @@ def test_consigne_liste_toutes_les_cles() -> None:
 
 
 def test_valider() -> None:
-    """Une réponse conforme est acceptée ; une réponse incomplète est rejetée avec son erreur."""
+    """Une réponse conforme est acceptée ; une réponse sans articles est rejetée avec son erreur."""
     extraction, erreur = valider(VALIDE)
     assert extraction is not None and erreur is None
-    extraction, erreur = valider('{"articles": []}')
-    assert extraction is None and "total" in erreur
+    extraction, erreur = valider('{"total": "40.000"}')
+    assert extraction is None and "articles" in erreur
 
 
 def test_etiqueter_enregistre_tout() -> None:
