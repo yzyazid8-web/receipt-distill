@@ -1,0 +1,7 @@
+{
+  "title": "receipt-distill-donnees-entrainement",
+  "id": "yazidfarez/receipt-distill-donnees-entrainement",
+  "subtitle": "Jeu d'entraînement de l'élève (distillation, référence, validation)",
+  "description": "Produit par `uv run poe entrainement-donnees` (dépôt receipt-distill). Textes issus de CORD v2 (CC-BY-4.0) et de reçus synthétiques ; le manifeste donne graine, effectifs et SHA-256.",
+  "licenses": [{"name": "other"}]
+}

@@ -103,7 +103,7 @@ class Petit(nn.Module):
     def __init__(self, vocab: int = 20, d: int = 8) -> None:
         super().__init__()
         corps = nn.Embedding(vocab, d)
-        self.model = lambda input_ids, attention_mask: SimpleNamespace(
+        self.model = lambda input_ids, attention_mask, **_: SimpleNamespace(
             last_hidden_state=corps(input_ids)
         )
         self.corps = corps
