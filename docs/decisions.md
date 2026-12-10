@@ -403,3 +403,17 @@ Chaque choix : ce que c'est, pourquoi, ce qu'il faut savoir. Les « ref N » ren
 - torch vient d'un groupe `torch` par défaut, depuis l'index CPU de PyTorch (celui de PyPI
   tire les bibliothèques CUDA sous Linux) ; il n'est pas dans les dépendances du paquet,
   pour ne pas toucher au torch CUDA déjà installé sur Kaggle.
+
+### Séquences et loss (`src/receipt_distill/sequences.py`)
+- Prompt = chat template avec `add_generation_prompt=True`, exactement comme à l'inférence ;
+  réponse = `cible + <|im_end|>`, tokenisée à part. Vérifié sur les 1 201 exemples : prompt
+  et réponse tokenisés séparément donnent les mêmes tokens que la conversation complète
+  (au `\n` final près, que le modèle n'a pas à apprendre).
+- Labels à -100 sur tout le prompt. Padding à droite avec `<|endoftext|>`, labels à -100 et
+  attention_mask à 0 sur le padding ; batches mélangés par un `random.Random` à seed fixe.
+- Loss : seuls les états cachés qui prédisent un token étiqueté passent par `lm_head`. La
+  fonction renvoie une somme et un nombre de tokens : avec l'accumulation, on divise par le
+  total du batch effectif, pour que chaque token de réponse pèse pareil. Vérifié égal à la
+  loss de transformers sur un petit Qwen2 aléatoire.
+- Le test sur le vrai tokenizer Qwen tourne en local (groupe explo, tokenizer en cache) ; en
+  CI, un faux tokenizer caractère par caractère couvre la même logique.
