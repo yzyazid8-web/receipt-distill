@@ -26,6 +26,8 @@ class Tokenizer(Protocol):
 
     def __call__(self, text: str, **kwargs: Any) -> Any: ...
 
+    def decode(self, ids: list[int], **kwargs: Any) -> str: ...
+
 
 class ModeleCausal(Protocol):
     """Ce que la loss utilise d'un modèle causal de transformers : le corps, puis la tête."""
@@ -108,8 +110,9 @@ def perte(modele: ModeleCausal, lot: dict[str, torch.Tensor]) -> tuple[torch.Ten
     séquence coûteraient plusieurs fois plus de mémoire, pour un résultat identique. On renvoie
     une somme : avec l'accumulation, on divise par le nombre total de tokens du batch effectif.
     """
+    # pas de cache clés/valeurs à l'entraînement : il ne sert qu'à la génération
     etats = modele.model(
-        input_ids=lot["input_ids"], attention_mask=lot["attention_mask"]
+        input_ids=lot["input_ids"], attention_mask=lot["attention_mask"], use_cache=False
     ).last_hidden_state
     cibles = lot["labels"][:, 1:]
     utiles = cibles != IGNORE

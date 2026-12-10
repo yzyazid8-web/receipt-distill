@@ -428,3 +428,26 @@ Chaque choix : ce que c'est, pourquoi, ce qu'il faut savoir. Les « ref N » ren
   (métriques de la tâche par génération, meilleur checkpoint), `fin`.
 - Les valeurs infinies et NaN sont conservées (`Infinity`, `NaN`) : un gradient infini est
   justement ce qu'on cherche à voir en fp16.
+
+### Génération, schedule et script Kaggle
+- `generation.py` : décodage greedy par batches de longueurs voisines, padding à gauche,
+  arrêt à `<|im_end|>`, même prompt qu'à l'entraînement. Testé : la génération par batches
+  donne exactement les sorties de la génération un par un (petit Qwen2 aléatoire).
+- `optimisation.py` : facteur du learning rate (warmup linéaire puis cosinus jusqu'à 0) et
+  nombre de steps par epoch (1 191 séquences, micro-batch 4, accumulation 4 : 75 steps).
+- `kaggle/entrainement/entrainement.py` : une constante `PHASE` choisit les runs (`essai` :
+  20 steps et génération sur 16 reçus ; `sweep` : 1e-4, 2e-4, 4e-4 à la suite dans la même
+  session ; `ablation` : variante référence au learning rate retenu). Chaque run recharge le
+  modèle de base, à la révision `989aa79…` du Hub. Les métriques de fin d'epoch sont celles
+  du harnais (`evaluer_systeme`, `agreger`), sur CORD validation lu depuis le Hub.
+- La loss d'un step est la somme sur ses 4 micro-batches divisée par le nombre total de
+  tokens de réponse : chaque token pèse pareil. Le clipping se fait après `unscale_`, sur
+  les vrais gradients ; un step sauté se lit à la baisse du scale du GradScaler.
+- Essai local avant tout envoi : la même boucle sur CPU, avec un Qwen2 minuscule aléatoire,
+  le vrai tokenizer et les vraies données (4 steps). Loss de départ 11,88, proche de
+  ln(151 665) = 11,93 attendu pour un modèle aléatoire ; journal relu et validé, adapter
+  rechargé. Le script choisit donc `cuda` ou `cpu` et n'installe le paquet que sur Kaggle.
+- `notebooks/courbes_entrainement.py` lit les journaux de `data/kaggle/entrainement/<run>/` :
+  loss d'entraînement et de validation, learning rate, norme du gradient et seuil de
+  clipping, scale du GradScaler et steps sautés, débit et mémoire, métriques par epoch,
+  comparaison des runs.
