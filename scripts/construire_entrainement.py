@@ -7,6 +7,7 @@ from pathlib import Path
 
 from receipt_distill.donnees.bruit import Reglages
 from receipt_distill.donnees.cord import charger, ecrire_jsonl
+from receipt_distill.donnees.decontamination import decontaminer
 from receipt_distill.donnees.entrainement import construire_jeux, effectifs, exemple, verite
 from receipt_distill.donnees.filtrage import charger_etiquettes
 from receipt_distill.eleve import CONSIGNE
@@ -41,6 +42,16 @@ distillation, reference, bilan = construire_jeux(
 validation = [
     exemple(r["id"], "validation", r["texte"], verite(r)) for r in charger(CORD, "validation")
 ]
+
+# décontamination : aucun reçu de validation ou de test ne doit être vu à l'entraînement
+evaluation = {
+    r["id"]: (r["texte"], verite(r))
+    for partie in ("validation", "test")
+    for r in charger(CORD, partie)
+}
+distillation, reference, bilan["decontamination"] = decontaminer(
+    distillation, reference, evaluation
+)
 
 # écriture et manifeste
 manifeste = {

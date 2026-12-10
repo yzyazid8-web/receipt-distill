@@ -342,8 +342,28 @@ Chaque choix : ce que c'est, pourquoi, ce qu'il faut savoir. Les « ref N » ren
   bruitée n'est gardée que si les deux étiquettes restent lisibles dans le texte. Pour la
   référence, on compare au texte d'origine : 24 annotations de CORD ne sont déjà pas
   recopiables telles quelles (nom en morceaux non contigus), ce n'est pas le bruit qui les perd.
-- Résultat (graine 0) : 1 259 exemples par variante, 390 réels, 242 réels bruités (147 copies
-  identiques écartées, 1 non appariée), 400 synthétiques, 227 synthétiques bruités, soit
-  environ moitié réel, moitié synthétique. Validation : 100 reçus CORD, cible de référence.
-  Deux exécutions donnent des fichiers identiques ; le manifeste garde graine, réglages,
-  révision de CORD, empreintes des deux consignes, bilans et SHA-256.
+- Construction (graine 0), avant décontamination : 1 259 exemples par variante, 390 réels,
+  242 réels bruités (147 copies identiques écartées, 1 non appariée), 400 synthétiques,
+  227 synthétiques bruités. Validation : 100 reçus CORD, cible de référence. Deux exécutions
+  donnent des fichiers identiques ; le manifeste garde graine, réglages, révision de CORD,
+  empreintes des deux consignes, bilans et SHA-256.
+
+### Décontamination : CORD contient des doublons entre ses parties
+- Constat : des reçus de validation et de test se retrouvent dans CORD train, parfois à
+  l'identique (texte et annotation), parfois relus avec de petites erreurs d'OCR
+  (`REDBEAN BRE/D` / `REDBEAN BREAD`), parfois même commande payée autrement. Sans retrait,
+  une partie du test mesurerait la mémoire de l'élève entraîné plutôt que l'extraction.
+- Critère « même commande » : mêmes montants (total et prix des articles, chiffres seuls)
+  et noms d'articles similaires à 90 % au moins (`difflib`, au caractère). On compare la
+  réponse attendue plutôt que le texte : les n-grammes de mots échouent sur des reçus de
+  20 mots en médiane (une erreur d'OCR casse plusieurs n-grammes), la similarité du texte
+  seule confond doublon et « même boutique, autre article au même prix ».
+- Résultat : 34 reçus évalués sur 200 (17 en validation, 17 en test) ont un jumeau dans le
+  jeu ; on retire de l'entraînement leurs 41 reçus d'origine et leurs copies bruitées, soit
+  58 exemples (36 réels, 17 réels bruités, 4 synthétiques, 1 synthétique bruité). Le
+  générateur synthétique avait recréé par hasard quelques reçus d'une ligne.
+- On retire de l'entraînement, pas de l'évaluation : validation et test restent identiques,
+  donc toutes les références déjà mesurées (professeur, élèves de base) restent comparables.
+  Les deux variantes perdent les mêmes exemples, l'ablation garde les mêmes textes.
+- Jeu final : 1 201 exemples par variante, 354 réels, 225 réels bruités, 396 synthétiques,
+  226 synthétiques bruités (48 % de réel). Les 80 paires sont dans le manifeste.
