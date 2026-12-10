@@ -367,3 +367,39 @@ Chaque choix : ce que c'est, pourquoi, ce qu'il faut savoir. Les « ref N » ren
   Les deux variantes perdent les mêmes exemples, l'ablation garde les mêmes textes.
 - Jeu final : 1 201 exemples par variante, 354 réels, 225 réels bruités, 396 synthétiques,
   226 synthétiques bruités (48 % de réel). Les 80 paires sont dans le manifeste.
+
+## J6 - Fine-tuning LoRA
+
+### Décisions
+- **Adapter** : rank 16, alpha 32 (scale 2), dropout 0,05, toutes les couches linéaires
+  (q, k, v, o, gate, up, down), soit 196 couches et 18,46 M paramètres entraînables (1,18 %
+  de Qwen2.5-1.5B). A en Kaiming uniforme, B à zéro : le modèle part exactement de la base.
+- **Précision (T4, pas de bf16)** : base gelée en fp16, A et B en fp32 (le GradScaler refuse
+  de dé-scaler des gradients fp16, et les petites mises à jour ne se perdent pas dans
+  l'arrondi), autocast fp16 et GradScaler. Gradient checkpointing désactivé par défaut, en
+  option si la mémoire manque.
+- **Séquences** : chat template Qwen (system, user, assistant), labels à -100 sauf sur
+  `cible + <|im_end|>`, séquences de plus de 1 024 tokens exclues. Les logits ne sont
+  calculés que sur les positions étiquetées : avec un vocabulaire de 152 000 tokens, ce sont
+  eux qui coûtent le plus de mémoire.
+- **Optimisation** : AdamW, weight decay 0, gradient clipping 1,0 ; learning rate de pic
+  2e-4, warmup 5 %, puis cosinus jusqu'à 0 ; micro-batch 4 × accumulation 4 (batch
+  effectif 16), padding au plus long du batch ; 3 epochs ; seed 0.
+- **Sélection** : loss de validation tous les 25 steps (diagnostic) ; à chaque fin d'epoch,
+  génération sur les 100 reçus de validation, et le meilleur checkpoint est celui de la
+  meilleure F1 Donut, pas de la meilleure loss. Seul l'adapter est sauvegardé.
+- **Runs** : un run d'essai de 20 steps, un sweep du learning rate (1e-4, 2e-4, 4e-4) en
+  runs complets sur la variante distillation, puis l'ablation référence avec le learning
+  rate retenu.
+- **Traçabilité** : révision exacte de Qwen, SHA-256 des données, config et commit du code
+  dans le journal du run.
+
+### LoRA codé à la main (`src/receipt_distill/lora.py`)
+- `LoRALinear` enveloppe une couche gelée : `W x + scale · B (A dropout(x))`, A et B castés
+  dans le type de l'entrée, donc compatible fp32 (tests sur CPU) et autocast fp16 (Kaggle).
+- `injecter` gèle tout le modèle puis remplace les couches ciblées ; `fusionner` remplace
+  chaque couche LoRA par une couche simple de poids `W + scale · B A` (calculé en fp32),
+  pour la conversion GGUF ; `sauvegarder` et `charger` ne manipulent que l'adapter.
+- torch vient d'un groupe `torch` par défaut, depuis l'index CPU de PyTorch (celui de PyPI
+  tire les bibliothèques CUDA sous Linux) ; il n'est pas dans les dépendances du paquet,
+  pour ne pas toucher au torch CUDA déjà installé sur Kaggle.
