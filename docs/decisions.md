@@ -315,3 +315,18 @@ Chaque choix : ce que c'est, pourquoi, ce qu'il faut savoir. Les « ref N » ren
 - Essai sur les 390 étiquettes gardées : 229 copies, 160 restées identiques (écartées),
   1 perdue (`train-194`, nom sur deux lignes séparées par une inversion). Les chiffres
   définitifs, avec leur graine, seront dans le manifeste du jeu d'entraînement.
+
+### Consigne et format de l'élève (`src/receipt_distill/eleve.py`)
+- Consigne courte, sans exemple : 126 jetons (contre environ 1 000 pour le professeur). Elle
+  nomme les clés dans l'ordre du schéma et demande d'omettre les informations absentes.
+- Réponse : JSON compact sans les clés à null ni les listes de sous-articles vides
+  (`exclude_defaults`). Sur les 390 étiquettes gardées : cible médiane de 99 jetons ; avec la
+  consigne et le gabarit de conversation de Qwen, séquence médiane de 315 jetons, une seule
+  au-delà de 1 024.
+- Schéma : toutes les clés sauf `articles` ont une valeur par défaut (null, ou liste vide pour
+  les sous-articles). Une clé absente se lit donc comme null, pour tous les systèmes évalués.
+  La consigne du professeur et son empreinte ne changent pas.
+- Effet sur les références : seul l'élève de base 0.5B change (il omettait des clés) ; sur
+  test, JSON valide 77 % → 84 %, total correct 66 % → 72 %. Professeur et 1.5B inchangés.
+- `schema_strict` (mode strict de Groq, gardé pour comparaison, non utilisé) exigerait toutes
+  les clés : il ne fonctionnerait plus tel quel avec ce schéma.

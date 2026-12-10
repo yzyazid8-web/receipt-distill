@@ -78,7 +78,8 @@ def test_lire_prediction() -> None:
     assert lire_prediction(reponse())[1] is True
     brut, direct = lire_prediction(f"```json\n{reponse()}\n```")
     assert brut is not None and direct is False
-    assert lire_prediction('{"articles": []}') == (None, False)  # clés manquantes
+    assert lire_prediction('{"total": "1"}') == (None, False)  # articles manquant
+    assert lire_prediction('{"articles": []}')[0] is not None  # clé absente = null
     assert lire_prediction("{cassé") == (None, False)
 
 
