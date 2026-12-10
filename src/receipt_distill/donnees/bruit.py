@@ -5,6 +5,8 @@ from dataclasses import asdict, dataclass
 from typing import Any
 
 from receipt_distill.donnees.exploration import feuilles
+from receipt_distill.donnees.filtrage import valeurs_absentes
+from receipt_distill.schema import ExtractionBrute
 
 # lettre lue comme un chiffre
 LETTRE_CHIFFRE = {"O": "0", "o": "0", "I": "1", "l": "1", "S": "5", "B": "8", "Z": "2", "G": "6"}
@@ -219,3 +221,83 @@ def copies_bruitees(
     copies = [bruiter(r, rng, reglages) for r in recus]
     gardees = [c for c, r in zip(copies, recus, strict=True) if c["texte"] != r["texte"]]
     return gardees, len(copies) - len(gardees)
+
+
+# étiquettes du professeur
+
+# champ de l'article -> clé CORD (le suffixe 'nm' marque les noms, seuls à pouvoir être abîmés)
+CLES_ARTICLE = {
+    "nom": "nm",
+    "quantite": "cnt",
+    "prix_unitaire": "unitprice",
+    "prix": "price",
+    "remise": "discountprice",
+}
+
+
+def vers_cord(extraction: ExtractionBrute) -> dict[str, Any]:
+    """Vérité au format CORD tirée d'une étiquette, pour réutiliser `bruiter` tel quel."""
+    menu = []
+    for article in extraction.articles:
+        entree = {
+            CLES_ARTICLE[cle]: getattr(article, cle)
+            for cle in CLES_ARTICLE
+            if getattr(article, cle) is not None
+        }
+        sous = [
+            {
+                CLES_ARTICLE[cle]: getattr(s, cle)
+                for cle in ("nom", "quantite", "prix")
+                if getattr(s, cle) is not None
+            }
+            for s in article.sous_articles
+        ]
+        menu.append({**entree, "sub": sous} if sous else entree)
+    champs = {cle: valeur for cle, valeur in extraction if cle != "articles" and valeur is not None}
+    return {"menu": menu, "total": champs}
+
+
+def renommer(extraction: ExtractionBrute, remplacements: dict[str, str]) -> ExtractionBrute:
+    """Copie de l'étiquette où les noms subissent les mêmes remplacements que le texte."""
+    donnees = extraction.model_dump()
+    for article in donnees["articles"]:
+        for ligne in [article, *article["sous_articles"]]:
+            if ligne["nom"] is not None:
+                ligne["nom"] = remplacer_mots(ligne["nom"], remplacements)
+    return ExtractionBrute.model_validate(donnees)
+
+
+def bruiter_etiquette(
+    recu: dict[str, Any],
+    extraction: ExtractionBrute,
+    rng: random.Random,
+    reglages: Reglages = Reglages(),
+) -> dict[str, Any]:
+    """Copie bruitée d'un reçu étiqueté par le professeur ; l'étiquette suit le texte."""
+    copie = bruiter({**recu, "gt_parse": vers_cord(extraction)}, rng, reglages)
+    return {
+        "id": copie["id"],
+        "texte": copie["texte"],
+        "extraction": renommer(extraction, copie["bruit"]["mots"]),
+        "bruit": copie["bruit"],
+    }
+
+
+def etiquettes_bruitees(
+    etiquettes: list[dict[str, Any]],
+    recus: dict[str, dict[str, Any]],
+    rng: random.Random,
+    reglages: Reglages = Reglages(),
+) -> tuple[list[dict[str, Any]], dict[str, int]]:
+    """Copies bruitées des reçus étiquetés, sans les identiques ni celles où une valeur se perd."""
+    gardees, identiques, perdues = [], 0, 0
+    for etiquette in etiquettes:
+        recu = recus[etiquette["id"]]
+        copie = bruiter_etiquette(recu, etiquette["extraction"], rng, reglages)
+        if copie["texte"] == recu["texte"]:
+            identiques += 1
+        elif valeurs_absentes(copie["extraction"], copie["texte"]):
+            perdues += 1
+        else:
+            gardees.append(copie)
+    return gardees, {"gardees": len(gardees), "identiques": identiques, "perdues": perdues}

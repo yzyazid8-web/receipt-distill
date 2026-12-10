@@ -281,3 +281,69 @@ Chaque choix : ce que c'est, pourquoi, ce qu'il faut savoir. Les « ref N » ren
   la suite reproduite mot pour mot ; témoin : 100 reçus synthétiques jamais vus.
 - Constat pour J5 : avec l'exemple complet, l'invite fait environ 1 000 jetons ; l'élève
   fine-tuné aura besoin d'une consigne courte.
+
+## J5 - Données d'entraînement
+
+### Décisions prises avant de coder
+- **Étiquettes du réel** : celles du professeur, filtrées, pour le modèle livré (distillation) ;
+  ablation à nombre de reçus égal avec l'annotation de référence de CORD, pour mesurer le coût
+  des erreurs du professeur.
+- **Composition** : environ moitié réel, moitié synthétique. Les copies bruitées du réel sont
+  refaites à partir des reçus du professeur (les copies déjà produites portent la référence).
+- **Consigne de l'élève** : courte, sans exemple, identique à l'entraînement et en production.
+- **Format de sortie** : JSON compact, clés à null omises (un tiers de jetons générés en moins
+  à la médiane : 107 contre 159).
+- **Longueur** : 1 024 jetons au plus ; les exemples plus longs sont écartés, jamais tronqués
+  (une cible tronquée apprendrait à couper le JSON). Le test reste évalué en entier.
+- **Bruit** : réglages par défaut, non calibrés ; la validation est corrigée à la main comme le
+  reste de CORD, il n'y a pas de vrai OCR à imiter.
+
+### Filtrage des étiquettes du professeur (`src/receipt_distill/donnees/filtrage.py`)
+- Une étiquette est écartée si elle est invalide, ou si l'une de ses valeurs est introuvable
+  dans le texte du reçu, blancs ignorés (un nom peut s'étaler sur deux lignes).
+- Pas de filtre sur la cohérence arithmétique : seuls 88 % des vrais reçus sont cohérents, il
+  écarterait des reçus difficiles mais justes.
+- Résultat sur les 400 étiquettes de train : 390 gardées ; 4 invalides, 5 quantités « 1 »
+  inventées alors que le reçu n'en imprime pas, 1 prix halluciné.
+
+### Copies bruitées des reçus du professeur (`bruiter_etiquette`, `etiquettes_bruitees`)
+- Le bruit existant est réutilisé tel quel : l'étiquette est convertie en vérité au format CORD
+  (`vers_cord`), puis les remplacements de mots tirés pour le texte sont appliqués aux noms de
+  l'étiquette (`renommer`). Montants et quantités ne changent jamais.
+- Filet de sécurité : une copie est écartée si une valeur de l'étiquette ne figure plus dans le
+  texte bruité (cas d'un nom sur deux lignes séparées par une inversion).
+- Essai sur les 390 étiquettes gardées : 229 copies, 160 restées identiques (écartées),
+  1 perdue (`train-194`, nom sur deux lignes séparées par une inversion). Les chiffres
+  définitifs, avec leur graine, seront dans le manifeste du jeu d'entraînement.
+
+### Consigne et format de l'élève (`src/receipt_distill/eleve.py`)
+- Consigne courte, sans exemple : 126 jetons (contre environ 1 000 pour le professeur). Elle
+  nomme les clés dans l'ordre du schéma et demande d'omettre les informations absentes.
+- Réponse : JSON compact sans les clés à null ni les listes de sous-articles vides
+  (`exclude_defaults`). Sur les 390 étiquettes gardées : cible médiane de 99 jetons ; avec la
+  consigne et le gabarit de conversation de Qwen, séquence médiane de 315 jetons, une seule
+  au-delà de 1 024.
+- Schéma : toutes les clés sauf `articles` ont une valeur par défaut (null, ou liste vide pour
+  les sous-articles). Une clé absente se lit donc comme null, pour tous les systèmes évalués.
+  La consigne du professeur et son empreinte ne changent pas.
+- Effet sur les références : seul l'élève de base 0.5B change (il omettait des clés) ; sur
+  test, JSON valide 77 % → 84 %, total correct 66 % → 72 %. Professeur et 1.5B inchangés.
+- `schema_strict` (mode strict de Groq, gardé pour comparaison, non utilisé) exigerait toutes
+  les clés : il ne fonctionnerait plus tel quel avec ce schéma.
+
+### Construction du jeu d'entraînement (`uv run poe entrainement-donnees`)
+- Format : JSONL `{id, source, texte, cible}`, la cible étant déjà le JSON compact de l'élève ;
+  le gabarit de conversation est appliqué sur Kaggle.
+- Séquences de plus de 1 024 jetons écartées dans le script d'entraînement, qui tokenise de
+  toute façon (environ 1 exemple sur 1 259) ; le script local reste sans `transformers`.
+- Synthétique : 400 reçus propres tirés au hasard, copies bruitées prises parmi les 400 autres
+  (800 reçus synthétiques différents vus au lieu de 400 vus deux fois).
+- Ablation : mêmes textes dans les deux variantes, seules les cibles du réel changent. Une copie
+  bruitée n'est gardée que si les deux étiquettes restent lisibles dans le texte. Pour la
+  référence, on compare au texte d'origine : 24 annotations de CORD ne sont déjà pas
+  recopiables telles quelles (nom en morceaux non contigus), ce n'est pas le bruit qui les perd.
+- Résultat (graine 0) : 1 259 exemples par variante, 390 réels, 242 réels bruités (147 copies
+  identiques écartées, 1 non appariée), 400 synthétiques, 227 synthétiques bruités, soit
+  environ moitié réel, moitié synthétique. Validation : 100 reçus CORD, cible de référence.
+  Deux exécutions donnent des fichiers identiques ; le manifeste garde graine, réglages,
+  révision de CORD, empreintes des deux consignes, bilans et SHA-256.
