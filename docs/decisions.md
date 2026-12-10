@@ -417,3 +417,14 @@ Chaque choix : ce que c'est, pourquoi, ce qu'il faut savoir. Les « ref N » ren
   loss de transformers sur un petit Qwen2 aléatoire.
 - Le test sur le vrai tokenizer Qwen tourne en local (groupe explo, tokenizer en cache) ; en
   CI, un faux tokenizer caractère par caractère couvre la même logique.
+
+### Journal du run (`src/receipt_distill/journal.py`)
+- Contrat entre le script Kaggle et le notebook des courbes : un événement par ligne JSON,
+  validé par pydantic (champs obligatoires, aucun champ inconnu), écrit à la suite et vidé
+  à chaque ligne pour survivre à un run coupé.
+- Cinq types : `debut` (config, modèle et révision, SHA-256 des données, commit du code,
+  exemples exclus, GPU), `pas` (loss, learning rate, norme du gradient avant clipping, scale
+  du GradScaler, step sauté, tokens/s, mémoire max), `eval` (loss de validation), `epoque`
+  (métriques de la tâche par génération, meilleur checkpoint), `fin`.
+- Les valeurs infinies et NaN sont conservées (`Infinity`, `NaN`) : un gradient infini est
+  justement ce qu'on cherche à voir en fp16.
