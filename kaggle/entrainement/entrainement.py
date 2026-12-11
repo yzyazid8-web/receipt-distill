@@ -16,8 +16,8 @@ from pathlib import Path
 DEPOT = "https://github.com/yzyazid8-web/receipt-distill"
 REVISION = "entrainement"  # branche du dépôt installée sur Kaggle
 
-PHASE = "sweep"  # essai | sweep | ablation
-LR_RETENU = 2e-4  # à fixer d'après le sweep, avant la phase ablation
+PHASE = "ablation"  # essai | sweep | ablation
+LR_RETENU = 2e-4  # retenu après le sweep (meilleure F1 Donut sur la validation)
 
 # installation du paquet du projet, depuis GitHub : le code entraîné est celui du dépôt
 # (en local, le paquet est déjà installé : essai de la boucle sur CPU)
