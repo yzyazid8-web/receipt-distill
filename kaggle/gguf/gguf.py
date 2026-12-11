@@ -18,7 +18,7 @@ from pathlib import Path
 DEPOT = "https://github.com/yzyazid8-web/receipt-distill"
 REVISION = "entrainement"  # branche du dépôt installée sur Kaggle
 LLAMA_CPP = "https://github.com/ggml-org/llama.cpp"
-TAG_LLAMA = None  # None : dernière release (notée dans le bilan), puis fixée ici
+TAG_LLAMA = "b12977"  # commit de la release v1.1.1 ; même tag que les binaires Windows
 
 PHASE = "matrice"  # matrice | controle
 QUANT_RETENU = "Q8_0"  # fixé d'après la matrice, avant la phase controle
@@ -90,17 +90,13 @@ def ecrire_jsonl(chemin: Path, lignes: list[dict]) -> None:
 
 
 def compiler_llama() -> str:
-    """Clone llama.cpp au tag voulu, compile serveur, quantification et imatrix avec CUDA."""
-    tag = TAG_LLAMA
-    if tag is None:
-        with urllib.request.urlopen(
-            "https://api.github.com/repos/ggml-org/llama.cpp/releases/latest"
-        ) as r:
-            tag = json.load(r)["tag_name"]
-    lancer(["git", "clone", "-q", "--depth", "1", "--branch", tag, LLAMA_CPP, str(LLAMA)])
+    """Clone llama.cpp au tag fixé, compile serveur, quantification et imatrix avec CUDA."""
+    lancer(["git", "clone", "-q", "--depth", "1", "--branch", TAG_LLAMA, LLAMA_CPP, str(LLAMA)])
+    # CMake ne trouve pas libcuda.so sur l'image Kaggle : sans VMM, llama.cpp n'en a pas besoin
     lancer(
         ["cmake", "-S", str(LLAMA), "-B", str(LLAMA / "build"), "-DGGML_CUDA=ON"]
         + ["-DCMAKE_CUDA_ARCHITECTURES=75", "-DLLAMA_CURL=OFF", "-DCMAKE_BUILD_TYPE=Release"]
+        + ["-DGGML_CUDA_NO_VMM=ON"]
     )
     lancer(
         ["cmake", "--build", str(LLAMA / "build"), "--config", "Release", "-j", "4"]
@@ -110,7 +106,7 @@ def compiler_llama() -> str:
     # llama.cpp, qui réinstallerait torch en version CPU)
     lancer([sys.executable, "-m", "pip", "install", "-q", str(LLAMA / "gguf-py")])
     lancer([sys.executable, "-m", "pip", "install", "-q", "sentencepiece", "protobuf"])
-    return tag
+    return TAG_LLAMA
 
 
 def binaire(nom: str) -> str:
@@ -129,11 +125,14 @@ class Serveur:
         self.journal = (SORTIE / f"serveur-{self.gguf.stem}.log").open("w")
         self.processus = subprocess.Popen(
             [binaire("llama-server"), "-m", str(self.gguf), "-ngl", "99"]
-            + ["-c", str(CONFIG["contexte"]), "--host", "127.0.0.1", "--port", str(CONFIG["port"])],
+            + ["-c", str(CONFIG["contexte"]), "--host", "127.0.0.1", "--port", str(CONFIG["port"])]
+            + ["-np", "1"],
             stdout=self.journal,
             stderr=subprocess.STDOUT,
         )
         for _ in range(300):
+            if self.processus.poll() is not None:
+                break
             try:
                 with urllib.request.urlopen(f"{self.url}/health") as r:
                     if r.status == 200:
@@ -141,7 +140,7 @@ class Serveur:
             except OSError:
                 pass
             time.sleep(1)
-        raise RuntimeError(f"llama-server ne répond pas ({self.gguf.name})")
+        raise RuntimeError(f"llama-server ne répond pas : voir {self.journal.name}")
 
     def __exit__(self, *_) -> None:
         self.processus.terminate()
@@ -246,7 +245,7 @@ def produire_ggufs(tok, recus_validation: list[dict]) -> dict:
     imatrix = SORTIE / "imatrix.gguf"
     lancer(
         [binaire("llama-imatrix"), "-m", str(f16), "-f", str(texte), "-o", str(imatrix)]
-        + ["-ngl", "99", "-c", str(CONFIG["imatrix_contexte"])]
+        + ["-ngl", "99", "-c", str(CONFIG["imatrix_contexte"]), "--parse-special"]
     )
     ggufs = {"F16": f16}
     for quant in ("Q8_0", "Q4_K_M"):
@@ -258,13 +257,12 @@ def produire_ggufs(tok, recus_validation: list[dict]) -> dict:
     return bilan
 
 
-def exporter_grammaire() -> None:
-    """Schéma JSON de la réponse et sa grammaire GBNF, versionnés ensuite dans le dépôt."""
-    schema = SORTIE / "schema_reponse.json"
-    schema.write_text(json.dumps(schema_reponse(), ensure_ascii=False, indent=1), encoding="utf-8")
-    script = next(LLAMA.rglob("json_schema_to_grammar.py"))
-    with (SORTIE / "reponse.gbnf").open("w") as f:
-        lancer([sys.executable, str(script), str(schema)], stdout=f)
+def exporter_grammaire(reponse: dict) -> None:
+    """Schéma JSON et grammaire GBNF que le serveur en a tirée, versionnés ensuite dans le dépôt."""
+    schema = json.dumps(schema_reponse(), ensure_ascii=False, indent=1)
+    (SORTIE / "schema_reponse.json").write_text(schema, encoding="utf-8")
+    grammaire = reponse["generation_settings"]["grammar"]
+    (SORTIE / "reponse.gbnf").write_text(grammaire, encoding="utf-8")
 
 
 # génération et métriques
@@ -280,6 +278,8 @@ def generer(serveur: Serveur, tok, recus: list[dict], contraint: bool) -> tuple[
         predictions.append({"id": r["id"], "reponse": reponse["content"]})
         debits["prompt"].append(reponse["timings"]["prompt_per_second"])
         debits["generation"].append(reponse["timings"]["predicted_per_second"])
+    if contraint:
+        exporter_grammaire(reponse)
     mesures = {
         "duree_s": round(time.perf_counter() - debut, 1),
         "tokens_s_prompt": round(sum(debits["prompt"]) / len(recus), 1),
@@ -324,7 +324,6 @@ def main() -> None:
     recus_validation = list(lire_hub("validation"))
     bilan = {"phase": PHASE, "code": commit, "llama_cpp": tag, "config": CONFIG}
     bilan |= produire_ggufs(tok, recus_validation)
-    exporter_grammaire()
 
     if PHASE == "matrice":
         jeux = {"validation": recus_validation}
