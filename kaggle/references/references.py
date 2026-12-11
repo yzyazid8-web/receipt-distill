@@ -59,7 +59,12 @@ def generer(tok, modele, entrees: list[list[int]], jetons_max: int) -> tuple[lis
         lot = [{"input_ids": entrees[i]} for i in indices]
         entree = tok.pad(lot, padding=True, return_tensors="pt").to("cuda")
         genere = modele.generate(
-            **entree, max_new_tokens=jetons_max, do_sample=False, pad_token_id=tok.pad_token_id
+            **entree,
+            max_new_tokens=jetons_max,
+            do_sample=False,
+            # sinon generate() reprend la pénalité 1.1 du generation_config de Qwen, même en greedy
+            repetition_penalty=1.0,
+            pad_token_id=tok.pad_token_id,
         )
         for i, ligne in zip(indices, genere[:, entree["input_ids"].shape[1] :], strict=True):
             ids = [t for t in ligne.tolist() if t != tok.pad_token_id]

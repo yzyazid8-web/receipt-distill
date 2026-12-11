@@ -647,3 +647,29 @@ Seules les cibles diffèrent : réponses du professeur (distillation) ou annotat
   `generation_config` neutralisé avant la conversion, test de non-régression.
 - Contrôle ajouté : le modèle fusionné est évalué avec Hugging Face dans le même run que le GGUF
   F16. La règle de décision n'est appliquée que si les deux concordent.
+
+### Matrice de quantification (validation, sans pénalité)
+| | Hugging Face | F16 | Q8_0 | Q4_K_M |
+|---|---|---|---|---|
+| Taille | | 3,1 Go | 1,64 Go | 0,98 Go |
+| F1 Donut, libre | 84,6 % | 84,5 % | 84,4 % | 83,8 % |
+| F1 Donut, contraint | | 84,6 % | 84,4 % | 83,9 % |
+| Total correct, contraint | 96 % (libre) | 96 % | 97 % | 95 % |
+| Reçu correct, contraint | 49 % (libre) | 47 % | 47 % | 41 % |
+
+- Hugging Face et F16 concordent : la conversion est fidèle, la règle fixée à l'avance s'applique.
+- Décodage contraint activé : F1 Donut jamais en baisse, 100 % de réponses conformes au schéma.
+- **Q4_K_M retenu** : -0,7 point de F1 Donut et -1 point de total correct face au F16, dans les
+  limites fixées. Il perd aussi 6 points de reçus entièrement corrects, métrique absente de la
+  règle : la règle n'est pas changée après coup, la perte est publiée.
+- Effet de la pénalité de Qwen sur l'élève distillé (validation, Hugging Face) : négligeable
+  (F1 Donut 84,5 % avec, 84,6 % sans ; reçus corrects 50 % et 49 %). Elle pesait surtout dans
+  llama.cpp.
+
+### Reprise des évaluations sans pénalité
+- Test et test bruité régénérés pour les élèves distillé et référence, références avant
+  entraînement (élèves de base, mémorisation) régénérées avec la même correction. Aucun réglage
+  n'est choisi sur ces résultats ; les deux séries de scores sont conservées.
+- Contrôle du modèle servi (Q4_K_M contraint, test, une seule fois) fait en local sur CPU avec le
+  GGUF et le binaire officiels (`scripts/mesurer_service.py`), plutôt que sur un GGUF reconstruit
+  sur Kaggle : c'est le fichier et le moteur de la production.
