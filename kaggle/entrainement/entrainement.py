@@ -3,6 +3,8 @@
 Avant l'envoi : choisir PHASE ci-dessous, commiter et pousser (le code est installé depuis GitHub).
 Envoi : uvx --with six --from "kaggle>=2.2.5" kaggle kernels push -p kaggle/entrainement
 Sorties, par run : journal.jsonl, adapter.pt (meilleure F1 Donut), prédictions de validation.
+Phase evaluation : pas d'entraînement ; les meilleurs adapters (Dataset receipt-distill-evaluation)
+génèrent les prédictions du test et du test bruité, évaluées ensuite en local.
 """
 
 import json
@@ -16,7 +18,7 @@ from pathlib import Path
 DEPOT = "https://github.com/yzyazid8-web/receipt-distill"
 REVISION = "entrainement"  # branche du dépôt installée sur Kaggle
 
-PHASE = "ablation"  # essai | sweep | ablation
+PHASE = "evaluation"  # essai | sweep | ablation | evaluation
 LR_RETENU = 2e-4  # retenu après le sweep (meilleure F1 Donut sur la validation)
 
 # installation du paquet du projet, depuis GitHub : le code entraîné est celui du dépôt
@@ -40,7 +42,7 @@ from receipt_distill.evaluation.metriques import agreger  # noqa: E402
 from receipt_distill.evaluation.rapport import evaluer_systeme  # noqa: E402
 from receipt_distill.generation import predire  # noqa: E402
 from receipt_distill.journal import Debut, Epoque, Eval, Fin, Journal, Pas  # noqa: E402
-from receipt_distill.lora import compter, injecter, sauvegarder  # noqa: E402
+from receipt_distill.lora import charger, compter, injecter, sauvegarder  # noqa: E402
 from receipt_distill.optimisation import facteur_lr, steps_par_epoch  # noqa: E402
 from receipt_distill.sequences import FIN, assembler, construire, lots, perte  # noqa: E402
 
@@ -88,7 +90,16 @@ PHASES = {
         for lr in (1e-4, 2e-4, 4e-4)
     ],
     "ablation": [{"run": f"reference-lr{LR_RETENU:.0e}", "variante": "reference", "lr": LR_RETENU}],
+    # test évalué une seule fois, avec les choix figés sur la validation
+    "evaluation": [
+        {
+            "run": f"{variante}-lr{LR_RETENU:.0e}",
+            "adapter": f"adapter-{variante}-lr{LR_RETENU:.0e}.pt",  # Dataset sans sous-dossier
+        }
+        for variante in ("distillation", "reference")
+    ],
 }
+JEUX_TEST = ("test", "cord_test_bruite")
 
 
 # données
@@ -97,6 +108,11 @@ PHASES = {
 def dossier_donnees() -> Path:
     """Dossier du Dataset Kaggle, trouvé par son manifeste (le point de montage varie)."""
     return next(Path("/kaggle/input").rglob("manifeste.json")).parent
+
+
+def dossier_evaluation() -> Path:
+    """Dossier du Dataset d'évaluation (adapters, test, test bruité), trouvé par le test bruité."""
+    return next(Path("/kaggle/input").rglob("cord_test_bruite.jsonl")).parent
 
 
 def lire_jsonl(chemin: Path) -> list[dict]:
@@ -364,21 +380,67 @@ def entrainer(
         torch.cuda.empty_cache()
 
 
+# évaluation finale
+
+
+def evaluer_test(reglages: dict, dossier: Path, commit: str) -> None:
+    """Charge un adapter sur le modèle de base, puis génère les réponses du test et du test bruité."""
+    sortie = SORTIE / reglages["run"]
+    sortie.mkdir(parents=True, exist_ok=True)
+    tok = AutoTokenizer.from_pretrained(MODELE, revision=REVISION_MODELE)
+    modele = AutoModelForCausalLM.from_pretrained(
+        MODELE, revision=REVISION_MODELE, dtype=torch.float16
+    ).to(DEVICE)
+    meta = charger(modele, dossier / reglages["adapter"])
+    modele.to(DEVICE).eval()
+    fin_id = tok.convert_tokens_to_ids(FIN)
+
+    bilan = {"run": reglages["run"], "adapter": meta, "code": commit, "jeux": {}}
+    for jeu in JEUX_TEST:
+        recus = lire_jsonl(dossier / f"{jeu}.jsonl")
+        debut = time.perf_counter()
+        predictions = predire(
+            modele,
+            tok,
+            CONSIGNE,
+            recus,
+            fin_id,
+            CONFIG["lot_generation"],
+            CONFIG["tokens_max_generation"],
+        )
+        ecrire_jsonl(sortie / f"predictions-{jeu}.jsonl", predictions)
+        duree = time.perf_counter() - debut
+        bilan["jeux"][jeu] = {"recus": len(recus), "duree_s": round(duree, 1)}
+        print(f"{reglages['run']} : {jeu}, {len(recus)} reçus en {duree:.0f} s", flush=True)
+    (sortie / "evaluation.json").write_text(
+        json.dumps(bilan, ensure_ascii=False, indent=1), encoding="utf-8"
+    )
+    del modele
+    if DEVICE == "cuda":
+        torch.cuda.empty_cache()
+
+
 # programme
 
 
 def main() -> None:
     """Lance les runs de la phase choisie, à la suite dans la même session."""
-    donnees = dossier_donnees()
-    manifeste = json.loads((donnees / "manifeste.json").read_text(encoding="utf-8"))
     commit = subprocess.run(
         ["git", "ls-remote", DEPOT, REVISION], capture_output=True, text=True, check=True
     ).stdout.split()[0]
-    recus_validation = list(lire_hub("validation"))  # texte et vérité CORD, pour les métriques
     print(
         f"phase {PHASE}, code {commit[:7]}, torch {torch.__version__}, transformers {transformers.__version__}",
         flush=True,
     )
+    if PHASE == "evaluation":
+        dossier = dossier_evaluation()
+        for reglages in PHASES[PHASE]:
+            evaluer_test(reglages, dossier, commit)
+        return
+
+    donnees = dossier_donnees()
+    manifeste = json.loads((donnees / "manifeste.json").read_text(encoding="utf-8"))
+    recus_validation = list(lire_hub("validation"))  # texte et vérité CORD, pour les métriques
     for reglages in PHASES[PHASE]:
         entrainer(reglages, donnees, manifeste, commit, recus_validation)
 

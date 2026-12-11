@@ -8,7 +8,10 @@
   "enable_gpu": true,
   "enable_internet": true,
   "machine_shape": "NvidiaTeslaT4",
-  "dataset_sources": ["yazidfarez/receipt-distill-donnees-entrainement"],
+  "dataset_sources": [
+    "yazidfarez/receipt-distill-donnees-entrainement",
+    "yazidfarez/receipt-distill-evaluation"
+  ],
   "competition_sources": [],
   "kernel_sources": [],
   "model_sources": []
