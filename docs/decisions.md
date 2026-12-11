@@ -500,3 +500,27 @@ Chaque choix : ce que c'est, pourquoi, ce qu'il faut savoir. Les « ref N » ren
   checkpoint sur la F1 Donut, et non sur la loss, est justifiée.
 - 1e-4 est nettement en dessous. Entre 2e-4 et 4e-4, l'écart (0,3 point sur 100 reçus) est
   dans le bruit. On retient **2e-4**, la valeur prévue au départ et la meilleure F1 Donut.
+
+### Convention des quantités et F1 Donut
+- CORD recopie la quantité telle qu'imprimée (`1 x`, `x1`, `1X`) ; le professeur n'en garde que
+  le nombre (`1`), et ajoute parfois `1` là où CORD n'a rien. La F1 de Donut, calculée sur les
+  chaînes brutes, compte cette différence de convention comme une erreur.
+- Effet mesuré (F1 Donut brute → quantités ramenées à leur nombre des deux côtés) :
+
+| Système | Brute | Quantités normalisées |
+|---|---|---|
+| Professeur, test | 81,2 % | 84,1 % |
+| Élève distillation 2e-4, epoch 2, validation | 84,5 % | 86,7 % |
+| Cibles du professeur contre CORD (354 reçus réels du train) | 82,5 % | 85,8 % |
+
+- La convention coûte 2 à 3 points ; elle ne change pas le classement du sweep. Même
+  normalisées, les cibles du professeur ne s'accordent avec CORD qu'à 85,8 % (noms, champs
+  ajoutés ou omis) : c'est le plafond de la variante distillation mesurée contre CORD, et
+  l'élève l'atteint.
+- La variante référence apprend la convention de CORD : elle part avec 2 à 3 points d'avance
+  mécanique sur la F1 brute. L'ablation se lit donc aussi sur la F1 à quantités normalisées et
+  sur les métriques structurées.
+- Décisions : la F1 Donut brute reste la métrique officielle (définition de Donut) et sert à
+  choisir le checkpoint ; `f1_donut_quantites` est ajoutée comme métrique secondaire dans
+  tous les rapports ; les cibles du professeur ne sont pas modifiées (une quantité en nombre
+  est plus utile à l'usage que la chaîne recopiée).
