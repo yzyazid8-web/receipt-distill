@@ -47,6 +47,8 @@ def generer(
             **entree,
             max_new_tokens=tokens_max,
             do_sample=False,
+            # sinon generate() reprend la pénalité 1.1 du generation_config de Qwen, même en greedy
+            repetition_penalty=1.0,
             pad_token_id=pad_id,
             eos_token_id=fin_id,
         )

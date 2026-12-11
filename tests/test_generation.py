@@ -40,6 +40,25 @@ def test_generer_par_batches_comme_un_par_un():
     assert all(1 not in s and 0 not in s for s in ensemble)
 
 
+def test_generer_ignore_la_penalite_du_modele():
+    """Greedy pur : la pénalité de répétition du generation_config ne change pas la sortie."""
+    transformers = pytest.importorskip("transformers")
+    torch.manual_seed(0)
+    config = transformers.Qwen2Config(
+        vocab_size=200,
+        hidden_size=32,
+        intermediate_size=64,
+        num_hidden_layers=2,
+        num_attention_heads=4,
+        num_key_value_heads=2,
+    )
+    modele = transformers.Qwen2ForCausalLM(config).eval()
+    prompts = [[5, 6, 7, 8]]
+    neutre = generer(modele, prompts, pad_id=0, fin_id=1, tokens_max=8)
+    modele.generation_config.repetition_penalty = 1.1
+    assert generer(modele, prompts, pad_id=0, fin_id=1, tokens_max=8) == neutre
+
+
 # schedule
 
 

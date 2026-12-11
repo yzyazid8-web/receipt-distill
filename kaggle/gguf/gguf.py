@@ -31,7 +31,7 @@ if Path("/kaggle").exists():
     )
 
 import torch  # noqa: E402
-from transformers import AutoModelForCausalLM, AutoTokenizer  # noqa: E402
+from transformers import AutoModelForCausalLM, AutoTokenizer, GenerationConfig  # noqa: E402
 
 from receipt_distill.contrainte import conforme, schema_reponse  # noqa: E402
 from receipt_distill.donnees.cord import lire_hub  # noqa: E402
@@ -154,6 +154,7 @@ class Serveur:
             "n_predict": CONFIG["tokens_max"],
             "temperature": 0,
             "top_k": 1,
+            "repeat_penalty": 1.0,
             "stop": [FIN],
             "cache_prompt": False,
         }
@@ -203,6 +204,16 @@ def fusionner_adapter(tok, adapter: Path, recus: list[dict], sortie: Path) -> di
         "temoins": len(temoins),
     }
     print("fusion :", controle, flush=True)
+    if PHASE == "matrice":
+        # point de comparaison du GGUF F16 : mêmes poids, mêmes prompts, sans llama.cpp
+        predictions = predire(modele, tok, CONSIGNE, recus, fin_id)
+        ecrire_jsonl(SORTIE / "predictions-hf-validation.jsonl", predictions)
+        controle["hf_validation"] = mesurer(predictions, recus)
+        print("modèle fusionné, Hugging Face :", controle["hf_validation"], flush=True)
+    # sans cela, la conversion copie dans le GGUF la pénalité 1.1 et le sampling de Qwen
+    modele.generation_config = GenerationConfig(
+        eos_token_id=fin_id, pad_token_id=tok.pad_token_id, do_sample=False
+    )
     modele.save_pretrained(sortie)
     tok.save_pretrained(sortie)
     del modele
