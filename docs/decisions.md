@@ -475,3 +475,13 @@ Chaque choix : ce que c'est, pourquoi, ce qu'il faut savoir. Les « ref N » ren
   l'état aléatoire) et loss calculée par morceaux de 1 024 positions, chacun en checkpoint
   (`perte(..., morceau=1024)`) : un seul morceau de logits en mémoire à la fois. Testé :
   même valeur et mêmes gradients qu'en un seul bloc.
+
+### Run d'essai (20 steps, génération sur 16 reçus de validation)
+- Sonde : 5,24 Go au pire cas ; 4,89 Go au plus pendant l'entraînement (sur 14,6 Go).
+- 830 à 1 110 tokens/s, soit environ 8 min par epoch et 30 à 35 min par run complet.
+- Scale du GradScaler stable à 65 536, aucun step sauté ; norme du gradient 0,28 à 0,39,
+  sous le seuil de clipping.
+- Loss 0,128 → 0,068 (entraînement), 0,087 → 0,079 (validation).
+- Après 20 steps seulement : 15 JSON valides sur 16, total correct 87,5 %, F1 Donut 74,4 %
+  (élève de base sur toute la validation : 55,3 %). Le JSON invalide contient une clé
+  inventée (`discount`) : la grammaire du J8 l'empêchera au service.
