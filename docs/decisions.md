@@ -631,3 +631,19 @@ Seules les cibles diffèrent : réponses du professeur (distillation) ou annotat
 - imatrix avec `--parse-special` : sans cette option, `<|im_start|>` et `<|im_end|>` seraient
   découpés en texte ordinaire, et la calibration ne verrait pas les vrais tokens du prompt.
 - Un seul slot sur le serveur (`-np 1`) : tout le contexte va à la requête en cours.
+
+### Incident : pénalité de répétition héritée de Qwen
+- Premier passage de la matrice : F1 Donut 79,8 % en F16 sur la validation, contre 84,5 % avec
+  Hugging Face et les mêmes poids. La quantification n'est pas en cause.
+- Cause : le `generation_config` de Qwen contient `repetition_penalty: 1.1`. La conversion le
+  copie dans le GGUF et `llama-server` l'applique, même en greedy. `modele.generate()` l'applique
+  aussi : `do_sample=False` ne la désactive pas. Les deux n'ont pas la même portée (64 derniers
+  tokens pour llama.cpp, prompt entier et réponse pour Hugging Face), d'où l'écart.
+- Conséquence : **toutes les évaluations de l'élève ci-dessus (base, sweep, ablation, test, test
+  bruité) ont été générées avec cette pénalité**, inadaptée à une tâche de recopie. Celles du
+  professeur (API) ne sont pas concernées. L'entraînement et les adapters non plus, mais le choix
+  du learning rate et de l'epoch s'est fait sur des générations pénalisées.
+- Correction : pénalité neutre explicite (1.0) dans `generer()` et dans les requêtes au serveur,
+  `generation_config` neutralisé avant la conversion, test de non-régression.
+- Contrôle ajouté : le modèle fusionné est évalué avec Hugging Face dans le même run que le GGUF
+  F16. La règle de décision n'est appliquée que si les deux concordent.
