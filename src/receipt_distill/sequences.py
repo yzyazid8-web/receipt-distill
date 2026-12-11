@@ -7,6 +7,7 @@ from typing import Any, Protocol
 import torch
 import torch.nn.functional as F
 from torch import nn
+from torch.utils.checkpoint import checkpoint
 
 from receipt_distill.professeur import messages
 
@@ -102,13 +103,23 @@ def assembler(lot: list[dict[str, Any]], pad_id: int) -> dict[str, torch.Tensor]
 # loss
 
 
-def perte(modele: ModeleCausal, lot: dict[str, torch.Tensor]) -> tuple[torch.Tensor, int]:
+def perte_tete(tete: nn.Module, etats: torch.Tensor, cibles: torch.Tensor) -> torch.Tensor:
+    """Somme des cross-entropies des états donnés (logits calculés en fp32)."""
+    return F.cross_entropy(tete(etats).float(), cibles, reduction="sum")
+
+
+def perte(
+    modele: ModeleCausal, lot: dict[str, torch.Tensor], morceau: int | None = None
+) -> tuple[torch.Tensor, int]:
     """Somme des loss des tokens de réponse, et leur nombre.
 
     Le token t est prédit par l'état caché t - 1. On ne passe à `lm_head` que les états qui
-    prédisent un token étiqueté : avec un vocabulaire de 152 000 tokens, les logits de toute la
-    séquence coûteraient plusieurs fois plus de mémoire, pour un résultat identique. On renvoie
-    une somme : avec l'accumulation, on divise par le nombre total de tokens du batch effectif.
+    prédisent un token étiqueté. On renvoie une somme : avec l'accumulation, on divise par le
+    nombre total de tokens du batch effectif.
+
+    Avec `morceau`, les logits sont calculés par morceaux de positions, chacun en checkpoint :
+    une réponse de 1 000 tokens sur un vocabulaire de 152 000 donne des logits de plusieurs Go,
+    on n'en garde ainsi qu'un morceau à la fois, recalculé au backward. Résultat identique.
     """
     # pas de cache clés/valeurs à l'entraînement : il ne sert qu'à la génération
     etats = modele.model(
@@ -116,6 +127,18 @@ def perte(modele: ModeleCausal, lot: dict[str, torch.Tensor]) -> tuple[torch.Ten
     ).last_hidden_state
     cibles = lot["labels"][:, 1:]
     utiles = cibles != IGNORE
-    logits = modele.lm_head(etats[:, :-1][utiles]).float()
-    somme = F.cross_entropy(logits, cibles[utiles], reduction="sum")
-    return somme, int(utiles.sum())
+    etats_utiles, cibles_utiles = etats[:, :-1][utiles], cibles[utiles]
+    n = int(utiles.sum())
+    if morceau is None or n <= morceau:
+        return perte_tete(modele.lm_head, etats_utiles, cibles_utiles), n
+    morceaux = [
+        checkpoint(
+            perte_tete,
+            modele.lm_head,
+            etats_utiles[debut : debut + morceau],
+            cibles_utiles[debut : debut + morceau],
+            use_reentrant=False,
+        )
+        for debut in range(0, n, morceau)
+    ]
+    return torch.stack(morceaux).sum(), n

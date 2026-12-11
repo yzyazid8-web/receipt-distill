@@ -465,3 +465,13 @@ Chaque choix : ce que c'est, pourquoi, ce qu'il faut savoir. Les « ref N » ren
   les plus longues, pic inscrit dans le journal (`memoire_pire_cas`). Un manque de mémoire
   apparaît dès la première minute, pas au milieu d'un sweep. Ajout de
   `PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True` contre la fragmentation.
+- Deuxième essai (micro-batch 2) : la sonde a échoué dès la première minute, 14,2 Go alloués
+  au backward. Les activations du MLP (dimension intermédiaire 8 960, plus les copies du
+  dropout LoRA : environ 250 Mo par couche, 28 couches) et surtout les logits : les reçus
+  synthétiques les plus longs ont une réponse de près de 1 000 tokens, donc environ 2 000
+  positions × 151 936 tokens de vocabulaire, en fp16 puis fp32, plus leur gradient.
+- Correctif : gradient checkpointing activé (chaque couche ne garde que son entrée et
+  recalcule le reste au backward ; les masques de dropout sont identiques, PyTorch restaure
+  l'état aléatoire) et loss calculée par morceaux de 1 024 positions, chacun en checkpoint
+  (`perte(..., morceau=1024)`) : un seul morceau de logits en mémoire à la fois. Testé :
+  même valeur et mêmes gradients qu'en un seul bloc.
