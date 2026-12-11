@@ -605,7 +605,7 @@ Seules les cibles diffèrent : réponses du professeur (distillation) ou annotat
 
 ### Décisions
 - Fusion, conversion, quantification et matrice de qualité sur Kaggle (llama.cpp compilé avec
-  CUDA, tag noté dans le bilan puis fixé) ; latence mesurée en local sur CPU (binaire officiel).
+  CUDA, tag `b12977` fixé) ; latence mesurée en local sur CPU (binaire officiel du même tag).
 - Fusion W + (alpha/r) B A en fp16, contrôlée : écart maximal des logits du premier token et
   réponses greedy identiques avant et après, sur 3 reçus témoins.
 - GGUF F16 (référence), Q8_0, Q4_K_M avec imatrix calculée sur 200 exemples d'entraînement
@@ -621,3 +621,13 @@ Seules les cibles diffèrent : réponses du professeur (distillation) ou annotat
   F1 Donut et 2 points de total correct ; contrainte activée si elle ne baisse pas la F1 Donut.
 - La configuration retenue est passée une seule fois sur le test (phase `controle`) : contrôle
   de la version servie, pas une sélection.
+
+### Incident : premier run arrêté à la configuration de llama.cpp
+- CMake ne trouve pas `libcuda.so` (bibliothèque du pilote) sur l'image Kaggle : la cible
+  `CUDA::cuda_driver` manque. Option `GGML_CUDA_NO_VMM=ON` : llama.cpp se passe du pilote au link
+  et alloue la mémoire du GPU par le chemin classique ; les calculs ne changent pas.
+- `json_schema_to_grammar.py` n'existe plus dans llama.cpp : la grammaire GBNF est lue dans la
+  réponse du serveur, c'est donc exactement celle qui a contraint la génération.
+- imatrix avec `--parse-special` : sans cette option, `<|im_start|>` et `<|im_end|>` seraient
+  découpés en texte ordinaire, et la calibration ne verrait pas les vrais tokens du prompt.
+- Un seul slot sur le serveur (`-np 1`) : tout le contexte va à la requête en cours.
