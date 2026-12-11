@@ -383,8 +383,8 @@ Chaque choix : ce que c'est, pourquoi, ce qu'il faut savoir. Les « ref N » ren
   calculés que sur les positions étiquetées : avec un vocabulaire de 152 000 tokens, ce sont
   eux qui coûtent le plus de mémoire.
 - **Optimisation** : AdamW, weight decay 0, gradient clipping 1,0 ; learning rate de pic
-  2e-4, warmup 5 %, puis cosinus jusqu'à 0 ; micro-batch 4 × accumulation 4 (batch
-  effectif 16), padding au plus long du batch ; 3 epochs ; seed 0.
+  2e-4, warmup 5 %, puis cosinus jusqu'à 0 ; micro-batch 2 × accumulation 8 (batch
+  effectif 16 ; voir l'incident mémoire plus bas), padding au plus long du batch ; 3 epochs ; seed 0.
 - **Sélection** : loss de validation tous les 25 steps (diagnostic) ; à chaque fin d'epoch,
   génération sur les 100 reçus de validation, et le meilleur checkpoint est celui de la
   meilleure F1 Donut, pas de la meilleure loss. Seul l'adapter est sauvegardé.
@@ -434,7 +434,7 @@ Chaque choix : ce que c'est, pourquoi, ce qu'il faut savoir. Les « ref N » ren
   arrêt à `<|im_end|>`, même prompt qu'à l'entraînement. Testé : la génération par batches
   donne exactement les sorties de la génération un par un (petit Qwen2 aléatoire).
 - `optimisation.py` : facteur du learning rate (warmup linéaire puis cosinus jusqu'à 0) et
-  nombre de steps par epoch (1 191 séquences, micro-batch 4, accumulation 4 : 75 steps).
+  nombre de steps par epoch (1 191 séquences, micro-batch 2, accumulation 8 : 75 steps).
 - `kaggle/entrainement/entrainement.py` : une constante `PHASE` choisit les runs (`essai` :
   20 steps et génération sur 16 reçus ; `sweep` : 1e-4, 2e-4, 4e-4 à la suite dans la même
   session ; `ablation` : variante référence au learning rate retenu). Chaque run recharge le
@@ -451,3 +451,17 @@ Chaque choix : ce que c'est, pourquoi, ce qu'il faut savoir. Les « ref N » ren
   loss d'entraînement et de validation, learning rate, norme du gradient et seuil de
   clipping, scale du GradScaler et steps sautés, débit et mémoire, métriques par epoch,
   comparaison des runs.
+
+### Incident : manque de mémoire au premier run d'essai
+- Avec un micro-batch de 4, le run d'essai s'est arrêté avant le 10ᵉ step : `CUDA out of
+  memory`, 13,7 Go alloués sur les 14,6 Go du T4. Les activations gardées pour le backward
+  (séquences jusqu'à 1 024 tokens, copies d'entrée du dropout LoRA dans 7 couches par bloc)
+  dépassent largement les poids (3,1 Go) et l'état d'AdamW (0,3 Go).
+- Correctif : micro-batch 2 × accumulation 8. Le batch effectif reste de 16 et la loss reste
+  normalisée par le total de tokens de réponse : les mises à jour sont les mêmes, le pic
+  d'activations est divisé par deux. Préféré au gradient checkpointing (environ 30 % plus
+  lent), qui reste en option.
+- Sonde mémoire au début de chaque run : forward/backward sur le micro-batch des séquences
+  les plus longues, pic inscrit dans le journal (`memoire_pire_cas`). Un manque de mémoire
+  apparaît dès la première minute, pas au milieu d'un sweep. Ajout de
+  `PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True` contre la fragmentation.
