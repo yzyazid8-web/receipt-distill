@@ -132,6 +132,31 @@ def test_perte_egale_la_loss_sur_tous_les_logits():
     assert m.lm_head.weight.grad is not None
 
 
+def test_perte_par_morceaux_identique_valeur_et_gradient():
+    torch.manual_seed(0)
+    lot = assembler(
+        [
+            {"input_ids": list(range(1, 12)), "labels": [IGNORE, IGNORE, *range(3, 12)]},
+            {"input_ids": [6, 7, 8, 9], "labels": [IGNORE, 7, 8, 9]},
+        ],
+        pad_id=0,
+    )
+    resultats = []
+    for morceau in (None, 4):
+        torch.manual_seed(0)
+        m = Petit()
+        somme, n = perte(m, lot, morceau=morceau)
+        somme.backward()
+        resultats.append(
+            (somme.detach(), n, m.lm_head.weight.grad.clone(), m.corps.weight.grad.clone())
+        )
+    (s1, n1, g1, e1), (s2, n2, g2, e2) = resultats
+    assert n1 == n2 == 12
+    torch.testing.assert_close(s1, s2)
+    torch.testing.assert_close(g1, g2)
+    torch.testing.assert_close(e1, e2)
+
+
 # vrai tokenizer de Qwen (lancé avec le groupe explo, si le tokenizer est en cache)
 
 

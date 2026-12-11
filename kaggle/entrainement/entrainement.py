@@ -66,7 +66,8 @@ CONFIG = {
     "eval_tous": 25,
     "lot_generation": 16,
     "tokens_max_generation": 768,
-    "gradient_checkpointing": False,
+    "gradient_checkpointing": True,  # sans lui, 2 séquences de 1 024 tokens dépassent le T4
+    "morceau_logits": 1024,  # logits de la loss par morceaux de positions, recalculés au backward
     "pas_max": None,  # arrêt anticipé (run d'essai)
     "recus_generation": None,  # sous-ensemble de la validation pour la génération (run d'essai)
 }
@@ -113,7 +114,7 @@ def ecrire_jsonl(chemin: Path, lignes: list[dict]) -> None:
 # mémoire
 
 
-def sonder_memoire(modele, sequences: list[dict], taille: int, pad_id: int) -> float:
+def sonder_memoire(modele, sequences: list[dict], taille: int, pad_id: int, morceau: int) -> float:
     """Pic de mémoire (Go) d'un forward/backward sur les séquences les plus longues : le pire cas.
 
     Un manque de mémoire apparaît ainsi dès la première minute, pas au milieu d'un run.
@@ -121,7 +122,7 @@ def sonder_memoire(modele, sequences: list[dict], taille: int, pad_id: int) -> f
     longues = sorted(sequences, key=lambda s: len(s["input_ids"]), reverse=True)[:taille]
     lot = {k: v.to(DEVICE) for k, v in assembler(longues, pad_id).items()}
     with torch.autocast(DEVICE, dtype=torch.float16):
-        s, n = perte(modele, lot)
+        s, n = perte(modele, lot, morceau)
     (s / n).backward()
     modele.zero_grad(set_to_none=True)
     if DEVICE != "cuda":
@@ -135,14 +136,14 @@ def sonder_memoire(modele, sequences: list[dict], taille: int, pad_id: int) -> f
 
 
 @torch.no_grad()
-def perte_validation(modele, sequences: list[dict], pad_id: int) -> float:
+def perte_validation(modele, sequences: list[dict], pad_id: int, morceau: int) -> float:
     """Loss moyenne par token de réponse sur la validation, sans génération."""
     modele.eval()
     somme, n = 0.0, 0
     for debut in range(0, len(sequences), 8):
         lot = {k: v.to(DEVICE) for k, v in assembler(sequences[debut : debut + 8], pad_id).items()}
         with torch.autocast(DEVICE, dtype=torch.float16):
-            s, k = perte(modele, lot)
+            s, k = perte(modele, lot, morceau)
         somme, n = somme + s.item(), n + k
     modele.train()
     return somme / n
@@ -221,7 +222,9 @@ def entrainer(
     if config["pas_max"]:
         total = min(total, config["pas_max"])
     entrainables, tous = compter(modele)
-    memoire_pire_cas = sonder_memoire(modele, sequences, config["micro_batch"], tok.pad_token_id)
+    memoire_pire_cas = sonder_memoire(
+        modele, sequences, config["micro_batch"], tok.pad_token_id, config["morceau_logits"]
+    )
     print(f"sonde mémoire : {memoire_pire_cas:.2f} Go au pire cas", flush=True)
     journal.ecrire(
         Debut(
@@ -274,7 +277,7 @@ def entrainer(
             for lot in groupe:
                 tenseurs = {k: v.to(DEVICE) for k, v in assembler(lot, tok.pad_token_id).items()}
                 with torch.autocast(DEVICE, dtype=torch.float16):
-                    s, _ = perte(modele, tenseurs)
+                    s, _ = perte(modele, tenseurs, config["morceau_logits"])
                 scaler.scale(s / cibles).backward()
                 somme_step += s.item()
                 fenetre["tokens"] += int(tenseurs["attention_mask"].sum())
@@ -316,7 +319,9 @@ def entrainer(
                 )
                 fenetre = {"somme": 0.0, "cibles": 0, "tokens": 0, "debut": time.perf_counter()}
             if pas % config["eval_tous"] == 0 or pas == total:
-                pv = perte_validation(modele, validation, tok.pad_token_id)
+                pv = perte_validation(
+                    modele, validation, tok.pad_token_id, config["morceau_logits"]
+                )
                 journal.ecrire(Eval(pas=pas, epoque=pas / par_epoch, perte_val=pv))
                 print(f"step {pas} loss validation {pv:.4f}", flush=True)
             if pas >= total:
