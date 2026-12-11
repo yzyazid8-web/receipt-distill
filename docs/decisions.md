@@ -485,3 +485,18 @@ Chaque choix : ce que c'est, pourquoi, ce qu'il faut savoir. Les « ref N » ren
 - Après 20 steps seulement : 15 JSON valides sur 16, total correct 87,5 %, F1 Donut 74,4 %
   (élève de base sur toute la validation : 55,3 %). Le JSON invalide contient une clé
   inventée (`discount`) : la grammaire du J8 l'empêchera au service.
+
+### Sweep du learning rate (variante distillation, 3 epochs, 100 reçus de validation)
+| Learning rate | F1 Donut (meilleure epoch) | Total correct | Reçu correct | Loss de validation min. |
+|---|---|---|---|---|
+| 1e-4 | 82,1 % (e3) | 95 % | 47 % | 0,053 (step 75) |
+| 2e-4 | **84,5 %** (e2) | 97 % | 50 % | 0,048 (step 75) |
+| 4e-4 | 84,1 % (e3) | 97 % | 54 % | 0,044 (step 75) |
+
+- Les trois runs sont stables : aucun step sauté, scale du GradScaler constant, norme du gradient
+  au plus 0,51, 4,9 Go de mémoire, environ 1 030 tokens/s, 24 min par run.
+- La loss de validation atteint son minimum en fin d'epoch 1 puis remonte légèrement, alors que
+  les métriques de génération continuent de progresser ou se stabilisent : la sélection du
+  checkpoint sur la F1 Donut, et non sur la loss, est justifiée.
+- 1e-4 est nettement en dessous. Entre 2e-4 et 4e-4, l'écart (0,3 point sur 100 reçus) est
+  dans le bruit. On retient **2e-4**, la valeur prévue au départ et la meilleure F1 Donut.
