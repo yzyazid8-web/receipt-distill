@@ -600,3 +600,24 @@ Seules les cibles diffèrent : réponses du professeur (distillation) ou annotat
   (F1 Donut 66 % et 74 %, contre 78 % pour les mots altérés), sur de petits effectifs.
 - Sur ce jeu, la référence devance nettement l'élève distillé (+6,2 points de F1 Donut,
   +14,5 points de reçus corrects, p = 0,02) : l'écart s'y creuse, à signaler.
+
+## J8 : fusion, GGUF, quantification, décodage contraint
+
+### Décisions
+- Fusion, conversion, quantification et matrice de qualité sur Kaggle (llama.cpp compilé avec
+  CUDA, tag noté dans le bilan puis fixé) ; latence mesurée en local sur CPU (binaire officiel).
+- Fusion W + (alpha/r) B A en fp16, contrôlée : écart maximal des logits du premier token et
+  réponses greedy identiques avant et après, sur 3 reçus témoins.
+- GGUF F16 (référence), Q8_0, Q4_K_M avec imatrix calculée sur 200 exemples d'entraînement
+  (prompt et réponse), jamais sur la validation ni le test.
+- Le serveur reçoit les tokens du prompt calculés par `prompt()` : mêmes tokens qu'à
+  l'entraînement, le chat template du GGUF n'est pas utilisé. Greedy, arrêt sur `<|im_end|>`.
+- Décodage contraint : `contrainte.schema_reponse()` décrit exactement les cibles (JSON compact,
+  ordre des clés du schéma Pydantic, clés vides omises, chaînes, aucune clé inconnue) ;
+  llama.cpp le convertit en GBNF. Les 2 502 cibles (distillation, référence, validation) sont
+  conformes (test) ; 99 % des réponses de l'élève sur la validation le sont déjà sans contrainte.
+- Matrice {F16, Q8_0, Q4_K_M} x {libre, contraint} sur la validation. Règle fixée avant les
+  résultats : Q8_0 par défaut ; Q4_K_M retenu si sa perte face à F16 est d'au plus 1 point de
+  F1 Donut et 2 points de total correct ; contrainte activée si elle ne baisse pas la F1 Donut.
+- La configuration retenue est passée une seule fois sur le test (phase `controle`) : contrôle
+  de la version servie, pas une sélection.
