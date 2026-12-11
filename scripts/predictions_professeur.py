@@ -7,7 +7,9 @@ from pathlib import Path
 from receipt_distill.donnees.cord import ecrire_jsonl
 
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument("--partie", default="test", choices=["train", "validation", "test"])
+parser.add_argument(
+    "--partie", default="test", choices=["train", "validation", "test", "cord_test_bruite"]
+)
 args = parser.parse_args()
 
 cache = sorted((Path("data/professeur") / args.partie).glob("*.json"))

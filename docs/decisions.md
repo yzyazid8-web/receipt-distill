@@ -524,3 +524,39 @@ Chaque choix : ce que c'est, pourquoi, ce qu'il faut savoir. Les « ref N » ren
   choisir le checkpoint ; `f1_donut_quantites` est ajoutée comme métrique secondaire dans
   tous les rapports ; les cibles du professeur ne sont pas modifiées (une quantité en nombre
   est plus utile à l'usage que la chaîne recopiée).
+
+### Évaluation finale sur le test
+- Le test n'est évalué qu'une fois, après que tous les choix ont été figés sur la validation
+  (learning rate, checkpoint, variantes, prompt, réglages de génération).
+- Systèmes : élève de base (Qwen2.5-1.5B sans LoRA), professeur (gpt-oss-120b), élève
+  distillation et élève référence (meilleur checkpoint de chacun, learning rate 2e-4), sur les
+  100 reçus du test CORD ; F1 Donut brute et à quantités normalisées, IC bootstrap à 95 %,
+  écarts appariés et McNemar.
+- Test bruité (`poe synthetique --test`, graine 0) : 55 reçus (45 copies identiques à
+  l'original écartées). Évalué pour le professeur et les deux élèves entraînés.
+- Génération sur Kaggle (phase `evaluation`, sans entraînement) : Dataset
+  `receipt-distill-evaluation` avec les deux adapters, `test.jsonl` et `cord_test_bruite.jsonl`
+  (copies exactes des fichiers locaux, évalués ensuite en local par `poe evaluer`).
+
+### Ablation : distillation contre référence (validation, learning rate 2e-4, mêmes textes)
+Seules les cibles diffèrent : réponses du professeur (distillation) ou annotations CORD
+(référence). Meilleur checkpoint de chacun (epoch 2 et epoch 3), IC bootstrap appariés à 95 %.
+
+| Métrique | Distillation | Référence | Écart (IC 95 %) |
+|---|---|---|---|
+| F1 Donut brute | 84,5 % | 87,4 % | +2,9 [+0,7 ; +5,2] |
+| F1 Donut, quantités normalisées | 86,7 % | 88,0 % | +1,3 [-0,5 ; +3,0] |
+| Reçu entièrement correct | 50 % | 59 % | +9 [+1 ; +17], McNemar p = 0,049 |
+| Total correct | 97 % | 95 % | -2 [-5 ; 0] |
+| F1 champs | 93,7 % | 96,2 % | +2,5 [0,0 ; +5,5] |
+| TED acc | 92,0 % | 93,1 % | +1,1 [-0,3 ; +2,4] |
+
+- La référence est meilleure contre CORD, ce qui est attendu : elle apprend la convention
+  d'annotation de l'évaluateur. Une fois les quantités normalisées, l'écart de F1 Donut
+  n'est plus significatif ; il reste un écart sur les reçus entièrement corrects.
+- La distillation atteint 98,5 % de la F1 à quantités normalisées de la référence sans
+  aucune annotation humaine : c'est l'argument du projet, à présenter avec ces chiffres.
+- La loss de validation, calculée sur les cibles CORD, favorise mécaniquement la référence :
+  elle ne sert pas à comparer les variantes.
+- La référence progresse encore à l'epoch 3, la distillation plafonne dès l'epoch 2. Le
+  protocole (3 epochs pour les deux) n'est pas modifié après coup.

@@ -1,0 +1,7 @@
+{
+  "title": "receipt-distill-evaluation",
+  "id": "yazidfarez/receipt-distill-evaluation",
+  "subtitle": "Adapters LoRA retenus, test CORD et test bruité",
+  "description": "Entrée de la phase evaluation du kernel receipt-distill-entrainement : meilleurs adapters LoRA (variantes distillation et référence, learning rate 2e-4), test CORD (data/cord/test.jsonl) et test bruité (poe synthetique --test).",
+  "licenses": [{"name": "CC-BY-4.0"}]
+}
