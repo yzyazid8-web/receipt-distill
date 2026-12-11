@@ -673,3 +673,41 @@ Seules les cibles diffèrent : réponses du professeur (distillation) ou annotat
 - Contrôle du modèle servi (Q4_K_M contraint, test, une seule fois) fait en local sur CPU avec le
   GGUF et le binaire officiels (`scripts/mesurer_service.py`), plutôt que sur un GGUF reconstruit
   sur Kaggle : c'est le fichier et le moteur de la production.
+
+### Résultats finaux sans pénalité de répétition (test, remplacent la première série)
+100 reçus du test CORD ; entre parenthèses, la première série, générée avec la pénalité de Qwen.
+
+| Métrique | Élève de base | Professeur | Élève distillé | Élève référence |
+|---|---|---|---|---|
+| F1 Donut | 49,6 % (54,4) | 81,2 % | 85,6 % (84,9) | 90,4 % (89,2) |
+| F1 Donut, quantités normalisées | 51,7 % (56,4) | 84,1 % | 88,0 % (87,3) | 90,7 % (89,5) |
+| TED acc | 61,7 % (63,8) | 82,1 % | 90,7 % (91,0) | 91,4 % (91,3) |
+| Reçu entièrement correct | 2 % (5) | 37 % | 49 % (49) | 59 % (55) |
+| Total correct | 89 % (77) | 88 % | 94 % (95) | 94 % (94) |
+| F1 champs | 68,4 % (76,9) | 90,2 % | 93,6 % (94,4) | 93,9 % (93,3) |
+| JSON valide | 98 % (100) | 97 % | 99 % (99) | 98 % (99) |
+
+- Élève distillé contre professeur : +4,4 points de F1 Donut [+0,6 ; +7,9], +12 points de reçus
+  corrects [+3 ; +21], McNemar p = 0,023 ; +6 points sur le total [0 ; +12], p = 0,11.
+- Élève référence contre élève distillé : +4,8 points de F1 Donut [+1,8 ; +7,7], +2,8 à quantités
+  normalisées [+0,1 ; +5,4], +10 points de reçus corrects [+2 ; +18], p = 0,031 ; total identique.
+  **L'écart est désormais significatif, y compris hors convention des quantités** : la
+  conclusion de la première série (« non significatif ») est corrigée.
+- Élève de base : la pénalité améliorait sa F1 Donut (elle limite ses répétitions) mais abîmait
+  son total. Son total correct atteint 89 % sans entraînement : l'apport de la distillation
+  est dans la structure (articles, champs), pas dans la lecture du total.
+- Test bruité (55 reçus) : F1 Donut 78,9 % pour le distillé (78,4) et 85,4 % pour la référence
+  (84,6) ; reçus corrects 38 % et 53 %. Le distillé dépasse le professeur sur les reçus corrects
+  (+14,5 points, p = 0,039), la référence dépasse le distillé d'autant (p = 0,039).
+- Mémorisation sans pénalité : 5,3 % de la suite reproduite sur CORD test, contre 6,4 % sur des
+  reçus synthétiques jamais vus ; aucun reçu de CORD à moitié reproduit. Pas de signe de
+  contamination, conclusion inchangée.
+
+### Contrôle du modèle servi : Q4_K_M ajoute des sous-totaux
+- Q4_K_M contraint, 100 reçus du test en local sur CPU : F1 Donut 84,3 %, total correct 93 %,
+  JSON valide 100 %, mais reçus entièrement corrects **38 %**, contre 49 % avec Hugging Face.
+- Cause principale : il ajoute un `sous_total` à des reçus qui n'en ont pas, le plus souvent en
+  recopiant le total (13 ajouts face à l'élève non quantifié ; sous-total correct 77 % contre
+  87 %). Écart sur les reçus corrects : -11 points [-18 ; -5], McNemar p = 0,003.
+- Le défaut était visible sur la validation : 10 sous-totaux ajoutés par rapport au F16, tous
+  absents de CORD ; aucun avec Q8_0. La règle fixée (F1 Donut et total) n'y est pas sensible.
