@@ -21,7 +21,7 @@ LLAMA_CPP = "https://github.com/ggml-org/llama.cpp"
 TAG_LLAMA = "b12977"  # commit de la release v1.1.1 ; même tag que les binaires Windows
 
 PHASE = "matrice"  # matrice | controle
-QUANT_RETENU = "Q8_0"  # fixé d'après la matrice, avant la phase controle
+QUANT_RETENU = "Q4_K_M"  # fixé d'après la matrice, avant le contrôle sur le test
 CONTRAINTE_RETENUE = True
 
 if Path("/kaggle").exists():
