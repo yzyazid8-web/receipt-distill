@@ -170,6 +170,7 @@ def evaluer_generation(
         "json_valide",
         "json_sans_nettoyage",
         "f1_donut",
+        "f1_donut_quantites",
         "ted_acc",
         "f1_champs",
         "f1_articles",
