@@ -6,6 +6,7 @@ Sorties, par run : journal.jsonl, adapter.pt (meilleure F1 Donut), prédictions 
 """
 
 import json
+import os
 import random
 import subprocess
 import sys
@@ -25,6 +26,9 @@ if Path("/kaggle").exists():
         [sys.executable, "-m", "pip", "install", "-q", f"receipt-distill @ git+{DEPOT}@{REVISION}"],
         check=True,
     )
+
+# moins de fragmentation de la mémoire GPU (à fixer avant le premier import de torch)
+os.environ.setdefault("PYTORCH_CUDA_ALLOC_CONF", "expandable_segments:True")
 
 import torch  # noqa: E402
 import transformers  # noqa: E402
@@ -52,8 +56,8 @@ CONFIG = {
     "lr": 2e-4,
     "warmup": 0.05,
     "epochs": 3,
-    "micro_batch": 4,
-    "accumulation": 4,
+    "micro_batch": 2,  # 4 dépassait la mémoire du T4 (activations des séquences longues)
+    "accumulation": 8,  # batch effectif de 16, inchangé
     "clip": 1.0,
     "weight_decay": 0.0,
     "longueur_max": 1024,
@@ -104,6 +108,27 @@ def ecrire_jsonl(chemin: Path, lignes: list[dict]) -> None:
     chemin.write_text(
         "".join(json.dumps(x, ensure_ascii=False) + "\n" for x in lignes), encoding="utf-8"
     )
+
+
+# mémoire
+
+
+def sonder_memoire(modele, sequences: list[dict], taille: int, pad_id: int) -> float:
+    """Pic de mémoire (Go) d'un forward/backward sur les séquences les plus longues : le pire cas.
+
+    Un manque de mémoire apparaît ainsi dès la première minute, pas au milieu d'un run.
+    """
+    longues = sorted(sequences, key=lambda s: len(s["input_ids"]), reverse=True)[:taille]
+    lot = {k: v.to(DEVICE) for k, v in assembler(longues, pad_id).items()}
+    with torch.autocast(DEVICE, dtype=torch.float16):
+        s, n = perte(modele, lot)
+    (s / n).backward()
+    modele.zero_grad(set_to_none=True)
+    if DEVICE != "cuda":
+        return 0.0
+    pic = torch.cuda.max_memory_allocated() / 1e9
+    torch.cuda.reset_peak_memory_stats()
+    return pic
 
 
 # évaluation
@@ -196,6 +221,8 @@ def entrainer(
     if config["pas_max"]:
         total = min(total, config["pas_max"])
     entrainables, tous = compter(modele)
+    memoire_pire_cas = sonder_memoire(modele, sequences, config["micro_batch"], tok.pad_token_id)
+    print(f"sonde mémoire : {memoire_pire_cas:.2f} Go au pire cas", flush=True)
     journal.ecrire(
         Debut(
             run=reglages["run"],
@@ -206,6 +233,7 @@ def entrainer(
                 "steps_par_epoch": par_epoch,
                 "entrainables": entrainables,
                 "parametres": tous,
+                "memoire_pire_cas": memoire_pire_cas,
             },
             modele=MODELE,
             revision=REVISION_MODELE,
