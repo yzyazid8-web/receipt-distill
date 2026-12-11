@@ -560,3 +560,43 @@ Seules les cibles diffèrent : réponses du professeur (distillation) ou annotat
   elle ne sert pas à comparer les variantes.
 - La référence progresse encore à l'epoch 3, la distillation plafonne dès l'epoch 2. Le
   protocole (3 epochs pour les deux) n'est pas modifié après coup.
+
+### Résultats finaux sur le test (évalué une seule fois)
+100 reçus du test CORD ; IC bootstrap à 95 % entre crochets.
+
+| Métrique | Élève de base | Professeur | Élève distillé | Élève référence |
+|---|---|---|---|---|
+| F1 Donut | 54,4 % | 81,2 % | 84,9 % [80,3 ; 89,0] | 89,2 % |
+| F1 Donut, quantités normalisées | 56,4 % | 84,1 % | 87,3 % | 89,5 % |
+| TED acc | 63,8 % | 82,1 % | 91,0 % | 91,3 % |
+| Reçu entièrement correct | 5 % | 37 % | 49 % | 55 % |
+| Total correct | 77 % | 88 % | 95 % | 94 % |
+| F1 champs | 76,9 % | 90,2 % | 94,4 % | 93,3 % |
+| JSON valide | 100 % | 97 % | 99 % | 99 % |
+
+- Élève distillé contre élève de base : +30,5 points de F1 Donut [+25,5 ; +35,7].
+- Élève distillé contre professeur : +12 points de reçus corrects [+3 ; +21], McNemar
+  p = 0,023 ; +7 points sur le total [+1 ; +14] ; +3,6 points de F1 Donut [-0,2 ; +7,3].
+  L'élève de 1,5 milliard de paramètres fait au moins aussi bien que le professeur.
+- Élève référence contre élève distillé : +4,3 points de F1 Donut brute [+1,1 ; +8,0], mais
+  +2,3 [-0,6 ; +5,6] une fois les quantités normalisées, +6 points de reçus corrects
+  (p = 0,24), -1 point sur le total : écarts non significatifs hors convention d'annotation.
+- Composition des cibles de la variante distillation : réponses du professeur sur les 579
+  exemples réels (bruités ou non), vérité du générateur sur les 622 exemples synthétiques
+  (identiques dans les deux variantes). Aucune annotation humaine. Le dépassement du
+  professeur vient vraisemblablement de là (structure apprise sur une vérité exacte, comme le
+  prix unitaire : F1 86,7 % contre 69,9 %) et de la régularité de l'élève (format constant).
+
+### Test bruité (55 reçus, erreurs d'OCR simulées)
+| Métrique | Professeur | Élève distillé | Élève référence |
+|---|---|---|---|
+| F1 Donut | 75,2 % | 78,4 % | 84,6 % |
+| Reçu entièrement correct | 24 % | 35 % | 49 % |
+| Total correct | 87 % | 91 % | 93 % |
+| JSON valide | 93 % | 98 % | 96 % |
+
+- L'élève distillé perd 6,5 points de F1 Donut entre le test et le test bruité, comme le
+  professeur (6,0). Les fusions de lignes et les inversions sont les bruits les plus coûteux
+  (F1 Donut 66 % et 74 %, contre 78 % pour les mots altérés), sur de petits effectifs.
+- Sur ce jeu, la référence devance nettement l'élève distillé (+6,2 points de F1 Donut,
+  +14,5 points de reçus corrects, p = 0,02) : l'écart s'y creuse, à signaler.
