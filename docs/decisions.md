@@ -555,7 +555,7 @@ Seules les cibles diffèrent : réponses du professeur (distillation) ou annotat
   d'annotation de l'évaluateur. Une fois les quantités normalisées, l'écart de F1 Donut
   n'est plus significatif ; il reste un écart sur les reçus entièrement corrects.
 - La distillation atteint 98,5 % de la F1 à quantités normalisées de la référence sans
-  aucune annotation humaine : c'est l'argument du projet, à présenter avec ces chiffres.
+  aucune annotation humaine pour cible : c'est l'argument du projet, à présenter avec ces chiffres.
 - La loss de validation, calculée sur les cibles CORD, favorise mécaniquement la référence :
   elle ne sert pas à comparer les variantes.
 - La référence progresse encore à l'epoch 3, la distillation plafonne dès l'epoch 2. Le
@@ -583,7 +583,7 @@ Seules les cibles diffèrent : réponses du professeur (distillation) ou annotat
   (p = 0,24), -1 point sur le total : écarts non significatifs hors convention d'annotation.
 - Composition des cibles de la variante distillation : réponses du professeur sur les 579
   exemples réels (bruités ou non), vérité du générateur sur les 622 exemples synthétiques
-  (identiques dans les deux variantes). Aucune annotation humaine. Le dépassement du
+  (identiques dans les deux variantes). Aucune annotation humaine pour cible. Le dépassement du
   professeur vient vraisemblablement de là (structure apprise sur une vérité exacte, comme le
   prix unitaire : F1 86,7 % contre 69,9 %) et de la régularité de l'élève (format constant).
 
@@ -817,3 +817,16 @@ Seules les cibles diffèrent : réponses du professeur (distillation) ou annotat
   sont mesurés sur le texte annoté de CORD, pas sur la sortie de cet OCR.
 - Essayée avec le vrai modèle (exemples, image de reçu générée, mobile, thème sombre), pas encore
   avec une vraie photo.
+
+## J10-J11 : modèle publié et image
+
+### Décisions
+- Modèle **dans l'image** plutôt que téléchargé au démarrage : le service s'éteint sans trafic, un
+  réveil ne doit dépendre ni d'un téléchargement ni d'un site tiers, et le modèle reste assorti au
+  code.
+- GGUF Q8_0 publié sur Hugging Face (Apache 2.0, attribution de CORD en CC BY 4.0), avec une fiche
+  versionnée ici (`huggingface/README.md`) : scores, limites, exemple exécuté avec le vrai serveur.
+  SHA-256 du fichier : `6299c020c125fbe5f6b101b8fd9e3b413bda5e35ba7892b5394270b801ded5a5`.
+- Formulation à respecter : aucune annotation humaine ne sert de **cible** d'entraînement, mais
+  celles de CORD ont calibré le générateur synthétique, fourni l'exemple du professeur et servi à
+  choisir le learning rate et l'epoch.
