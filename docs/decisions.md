@@ -756,3 +756,33 @@ Seules les cibles diffèrent : réponses du professeur (distillation) ou annotat
   identiques sur les 20 reçus de validation comparés. Premier morceau de réponse après 2,8 s
   (médiane). Mesure faite sur batterie : le gain total est à remesurer sur secteur.
 - Les kernels Kaggle installent désormais le paquet depuis `main`.
+
+### Contrôles arithmétiques
+- Trois contrôles (`service/controles.py`) : totaux (sous-total, remise, frais, total), articles
+  (somme des lignes contre sous-total ou total), paiement (versé moins rendu contre total).
+- Règles affinées sur les annotations du train : taxe parfois incluse, arrondis (tolérance de 1 %,
+  100 roupies au moins), `autres_frais` souvent égal à un sous-total intermédiaire. Il reste
+  44 alertes sur les 800 annotations du train et 3 sur les 100 de la validation.
+- Sur les réponses de Q8_0 à la validation (100 reçus, 53 faux dont 39 à montant faux) :
+
+| Contrôle | Signalés | Dont faux | Dont montant faux |
+|---|---|---|---|
+| Totaux | 7 | 7 | 7 |
+| Articles | 9 | 9 | 8 |
+| Paiement | 5 | 5 | 5 |
+| Au moins un | 17 | 17 | 16 |
+
+- Lecture : une alerte est fiable, mais l'absence d'alerte ne garantit rien ; les contrôles voient
+  16 des 39 reçus à montant faux. Les erreurs de nom ou de quantité leur échappent.
+- Écartés, car sans erreur détectée sur la validation : quantité x prix unitaire, total absent,
+  valeur introuvable dans le texte (aucune : l'élève recopie toujours un texte du reçu).
+
+### Repli vers le professeur (validation, 17 reçus signalés)
+| Stratégie | Appels | Remplacés | Reçus corrects | Total correct |
+|---|---|---|---|---|
+| Toujours remplacer | 17 | 17 | +4 / -0 (p = 0,125) | +2 / -0 |
+| Remplacer si le professeur passe les contrôles | 17 | 10 | +4 / -0 (p = 0,125) | +1 / -0 |
+
+- Gain réel mais non significatif sur 17 reçus ; environ 1,2 s et 1 360 tokens par appel. Les
+  reçus signalés étant tous faux, la colonne des pertes sur les reçus corrects est nulle par
+  construction.
