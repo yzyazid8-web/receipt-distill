@@ -8,14 +8,15 @@ Le texte des reçus n'est jamais journalisé.
 import asyncio
 import logging
 import os
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Coroutine
 from contextlib import asynccontextmanager
 from pathlib import Path
+from typing import Any
 
 import groq
 import httpx
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from pydantic import BaseModel, Field
 
 from receipt_distill.service.extraction import (
@@ -30,6 +31,7 @@ from receipt_distill.service.moteur import Moteur, MoteurIndisponible, TexteTrop
 TEXTE_MAX = 2_000  # caractères : trois fois le plus long reçu de CORD (627)
 
 PAGE = Path(__file__).parent / "static" / "index.html"
+SURVEILLANCE_S = 0.5  # délai entre deux vérifications de la présence du client
 journal = logging.getLogger(__name__)
 ERREURS: dict[type[Exception], int] = {
     MoteurIndisponible: 503,
@@ -52,6 +54,24 @@ class Demande(BaseModel):
 
 class FilePleine(Exception):
     """Trop de requêtes attendent déjà."""
+
+
+class ClientParti(Exception):
+    """Le client a fermé la connexion avant la réponse."""
+
+
+async def tant_que_present(requete: Request, travail: Coroutine[Any, Any, Resultat]) -> Resultat:
+    """Résultat du travail, annulé si le client part : sa place dans la file se libère."""
+    tache = asyncio.create_task(travail)
+    try:
+        while not (await asyncio.wait({tache}, timeout=SURVEILLANCE_S))[0]:
+            if await requete.is_disconnected():
+                raise ClientParti
+        return tache.result()
+    finally:
+        if not tache.done():
+            tache.cancel()
+            await asyncio.wait({tache})
 
 
 class FileAttente:
@@ -135,6 +155,11 @@ def creer_app(
             headers={"Retry-After": "30"},
         )
 
+    @app.exception_handler(ClientParti)
+    async def client_parti(_: Request, __: Exception) -> Response:
+        """Réponse que personne ne lira (499 : requête fermée par le client)."""
+        return Response(status_code=499)
+
     @app.get("/", include_in_schema=False)
     async def page() -> FileResponse:
         """Page de démonstration."""
@@ -151,9 +176,13 @@ def creer_app(
     async def route_extraire(demande: Demande, requete: Request) -> Resultat:
         """Extraction complète, renvoyée en une fois."""
         etat = requete.app.state
-        try:
+
+        async def travail() -> Resultat:
             async with etat.file.tour():
                 return await extraire(etat.moteur, etat.professeur, demande.texte, demande.repli)
+
+        try:
+            return await tant_que_present(requete, travail())
         except tuple(ERREURS) as e:
             raise HTTPException(ERREURS[type(e)], message(e)) from e
 
