@@ -14,7 +14,7 @@ from receipt_distill.donnees.cord import texte_ocr
 
 MODELE = "openai/gpt-oss-120b"
 N_RECUS = 10
-QUOTA_TOKENS_JOUR = 200_000  # offre gratuite, page « Rate limits » de Groq (ref 44)
+QUOTA_TOKENS_JOUR = 200_000  # offre gratuite, page « Rate limits » de Groq (ref 13)
 PAUSE_S = 10  # reste sous 8 000 tokens par minute
 
 CONSIGNE = (

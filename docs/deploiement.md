@@ -24,9 +24,3 @@ Relancer les trois dernières commandes du premier déploiement après la public
 ## Arrêter
 Dans le portail, ouvrir l'application et cliquer sur « Arrêter ». Pour tout supprimer :
 `az group delete --name rg-receipt-distill`.
-
-## Coût
-- Quota gratuit mensuel partagé par toutes les applications de l'abonnement : 180 000 vCPU-s et
-  360 000 Gio-s, soit 25 h de ce service.
-- Au-delà, environ 0,22 $ par heure de réplica actif, donc environ 155 $ par mois au pire (un seul
-  réplica, jamais éteint). Un budget avec alertes prévient, mais ne coupe rien.
