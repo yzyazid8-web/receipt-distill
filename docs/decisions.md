@@ -803,3 +803,17 @@ Seules les cibles diffèrent : réponses du professeur (distillation) ou annotat
   absent de l'image ; un test vérifie qu'elle est identique à celle évaluée.
 - Essai réel (20 reçus de validation) : extractions identiques à celles du J8, médiane 14,1 s sur
   batterie, premier morceau du flux après 1,9 s sur un reçu. Latence à remesurer sur secteur.
+- Latence de l'API sur secteur, 20 reçus de validation : médiane 16,0 s, p95 22,4 s ; premier
+  morceau après 2,8 s (p95 4,0 s). PC non isolé (autres tâches, moins de 2 Go de RAM libres) :
+  ordre de grandeur local, la mesure de référence sera celle du conteneur.
+
+### Page de démo
+- Une page HTML servie par l'API (`GET /`), sans framework : exemples, texte modifiable, réponse au
+  fil de l'eau, tableau des montants, alertes.
+- L'API attend du texte, pas une image. La page lit les photos avec Tesseract.js **dans le
+  navigateur** : la photo n'est pas envoyée, le serveur n'a pas de charge en plus. La bibliothèque
+  vient d'un CDN, seulement si une photo est choisie, version et empreinte fixées.
+- Limite affichée : modèle appris sur des reçus indonésiens, centimes arrondis. Les scores publiés
+  sont mesurés sur le texte annoté de CORD, pas sur la sortie de cet OCR.
+- Essayée avec le vrai modèle (exemples, image de reçu générée, mobile, thème sombre), pas encore
+  avec une vraie photo.

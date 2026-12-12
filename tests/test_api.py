@@ -123,6 +123,16 @@ def test_flux_en_erreur():
     assert evenements(reponse.text) == [("erreur", {"detail": "modèle indisponible"})]
 
 
+# page de démo
+
+
+def test_page():
+    with TestClient(creer_app(FauxMoteur(JUSTE))) as client:
+        reponse = client.get("/")
+    assert reponse.status_code == 200 and "text/html" in reponse.headers["content-type"]
+    assert f'maxlength="{TEXTE_MAX}"' in reponse.text  # même limite que l'API
+
+
 # erreurs et état
 
 

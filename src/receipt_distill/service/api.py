@@ -1,4 +1,4 @@
-"""API du service : extraction d'un reçu, en une fois ou en flux, et état du moteur.
+"""API du service : extraction d'un reçu, en une fois ou en flux, état du moteur et page de démo.
 
 Lancement : uvicorn --factory receipt_distill.service.api:creer_app
 Réglages : MOTEUR_URL (llama-server), GROQ_API_KEY (facultatif, active le repli), FILE_MAX.
@@ -10,11 +10,12 @@ import logging
 import os
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 import groq
 import httpx
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import JSONResponse, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
 from receipt_distill.service.extraction import (
@@ -28,6 +29,7 @@ from receipt_distill.service.moteur import Moteur, MoteurIndisponible, TexteTrop
 
 TEXTE_MAX = 2_000  # caractères : trois fois le plus long reçu de CORD (627)
 
+PAGE = Path(__file__).parent / "static" / "index.html"
 journal = logging.getLogger(__name__)
 ERREURS: dict[type[Exception], int] = {
     MoteurIndisponible: 503,
@@ -132,6 +134,11 @@ def creer_app(
             status_code=503,
             headers={"Retry-After": "30"},
         )
+
+    @app.get("/", include_in_schema=False)
+    async def page() -> FileResponse:
+        """Page de démonstration."""
+        return FileResponse(PAGE)
 
     @app.get("/sante")
     async def sante(requete: Request) -> dict[str, bool]:
