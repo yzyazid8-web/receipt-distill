@@ -29,6 +29,7 @@ parser.add_argument(
     "--nombre", type=int, default=400, help="taille du sous-ensemble tiré au hasard"
 )
 parser.add_argument("--limite", type=int, default=None, help="nombre maximal de reçus à traiter")
+parser.add_argument("--ids", type=Path, help="fichier d'ids (un par ligne) à étiqueter seuls")
 args = parser.parse_args()
 
 DONNEES = Path("data/cord")
@@ -39,6 +40,9 @@ systeme = consigne_depuis(charger(DONNEES, "train"))
 
 # sous-ensemble fixe (graine 0) : les mêmes reçus d'un jour à l'autre
 recus = sous_ensemble(charger(SOURCES[args.partie], args.partie), args.nombre)
+if args.ids:
+    voulus = set(args.ids.read_text(encoding="utf-8").split())
+    recus = [r for r in charger(SOURCES[args.partie], args.partie) if r["id"] in voulus]
 restants = a_faire(recus, CACHE, empreinte(systeme))
 print(f"{args.partie} : {len(recus) - len(restants)} déjà faits, {len(restants)} à faire")
 restants = restants[: args.limite]
