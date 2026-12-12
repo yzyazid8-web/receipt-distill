@@ -53,7 +53,7 @@ resource service 'Microsoft.App/containerApps@2024-03-01' = {
           ]
         }
       ]
-      // zéro réplica sans visiteur ; un seul au maximum, ce qui borne la dépense
+      // zéro réplica sans visiteur, un seul au maximum
       scale: {
         minReplicas: 0
         maxReplicas: 1
