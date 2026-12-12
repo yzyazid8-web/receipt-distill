@@ -174,6 +174,46 @@ def test_file_une_a_la_fois_puis_pleine():
 # consigne du professeur
 
 
+def test_client_parti_libere_la_file():
+    """Le calcul d'un client parti est annulé, au lieu d'occuper la file pour personne."""
+    annule = []
+
+    class MoteurLent(FauxMoteur):
+        async def completer(self, texte: str) -> Generation:
+            try:
+                await asyncio.sleep(60)
+            except asyncio.CancelledError:
+                annule.append(True)
+                raise
+            return await super().completer(texte)
+
+    corps = json.dumps({"texte": "A 5,000"}).encode()
+    recus = [{"type": "http.request", "body": corps}, {"type": "http.disconnect"}]
+    statuts = []
+
+    async def receive():
+        return recus.pop(0) if len(recus) > 1 else recus[0]
+
+    async def send(m):
+        statuts.append(m.get("status"))
+
+    async def scenario() -> int:
+        app = creer_app(MoteurLent(JUSTE))
+        scope = {
+            "type": "http",
+            "method": "POST",
+            "path": "/extraire",
+            "query_string": b"",
+            "headers": [(b"content-type", b"application/json")],
+        }
+        async with app.router.lifespan_context(app):
+            await asyncio.wait_for(app(scope, receive, send), timeout=10)
+            return app.state.file.admises
+
+    assert asyncio.run(scenario()) == 0
+    assert annule == [True] and statuts[0] == 499
+
+
 def test_consigne_embarquee_identique_a_celle_evaluee():
     if not Path("data/cord/train.jsonl").exists():
         pytest.skip("CORD absent")
