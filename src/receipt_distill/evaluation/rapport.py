@@ -19,6 +19,7 @@ PRINCIPALES = (
     "f1_articles",
     "ted_acc",
     "f1_donut",
+    "f1_donut_quantites",
     "json_valide",
     "json_sans_nettoyage",
     "coherence",

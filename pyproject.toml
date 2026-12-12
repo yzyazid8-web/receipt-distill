@@ -62,6 +62,22 @@ explo = [
 reference = [
     "donut-python>=1.0.9",
 ]
+# LoRA et entraînement, testés sur CPU ; sur Kaggle, torch (CUDA) est déjà installé
+torch = [
+    "torch>=2.6",
+]
+
+[tool.uv]
+default-groups = ["dev", "torch"]
+
+# torch en version CPU : celle de PyPI tire les bibliothèques CUDA sous Linux (CI)
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu" }]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
 
 # mêmes commandes en local et dans la CI : `uv run poe check`
 [tool.poe.tasks]

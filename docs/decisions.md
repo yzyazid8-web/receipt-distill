@@ -108,12 +108,12 @@ Chaque choix : ce que c'est, pourquoi, ce qu'il faut savoir. Les « ref N » ren
   reçus corrects.
 - **Valeurs présentes mot pour mot dans le texte** : 99 % → l'extraction est presque toujours
   possible ; le contrôle « valeur absente du texte » est un bon filtre anti-hallucination.
-- **Longueur en jetons (tokenizer Qwen2.5)** : séquence complète (consigne ~150 + entrée + cible)
+- **Longueur en tokens (tokenizer Qwen2.5)** : séquence complète (consigne ~150 + entrée + cible)
   médiane 324, 95ᵉ centile 601, 99ᵉ centile 930, maximum 1 186 ; 0,6 % au-delà de 1 024.
   → **Décision** : longueur maximale 1 024 à l'entraînement (les ~5 reçus plus longs sont
   écartés de l'entraînement, jamais de l'évaluation).
 - **Train et validation** se ressemblent sur la présence des champs ; la validation a des reçus
-  un peu plus courts (99ᵉ centile 559 contre 930 jetons).
+  un peu plus courts (99ᵉ centile 559 contre 930 tokens).
 
 ### Schéma (`src/receipt_distill/schema.py`)
 - **Deux niveaux** : `ExtractionBrute`, ce que le modèle produit (valeurs **recopiées** telles
@@ -243,7 +243,7 @@ Chaque choix : ce que c'est, pourquoi, ce qu'il faut savoir. Les « ref N » ren
   remplacements réalistes (`TOTAL` → `T0TAL`, `CASH` → `CA5H`).
 - **Longueur, constat à trancher avant l'entraînement** : mesurée sur la vraie cible
   (JSON de l'extraction brute, toutes les clés présentes), la séquence a une médiane de
-  383 jetons et dépasse 1 024 jetons pour 1,9 % des reçus réels (3,5 % des copies bruitées) ;
+  383 tokens et dépasse 1 024 tokens pour 1,9 % des reçus réels (3,5 % des copies bruitées) ;
   l'EDA, qui mesurait le `gt_parse` de CORD, sous-estimait la cible.
 
 ## J4 - Harnais d'évaluation
@@ -276,10 +276,10 @@ Chaque choix : ce que c'est, pourquoi, ce qu'il faut savoir. Les « ref N » ren
   il installe le paquet depuis GitHub (`main`) et lit CORD depuis le Hub à la révision figée.
 - Élèves de base Qwen2.5-0.5B et 1.5B Instruct, avec exactement la consigne et les messages du
   professeur (`consigne_depuis`, `messages`, partagés) ; décodage glouton, fp16, lots de 8,
-  1 536 jetons au plus ; validation et test au format unique.
-- Mémorisation : moitié d'un reçu donnée en jetons (pas de re-tokenisation à la coupure), part de
+  1 536 tokens au plus ; validation et test au format unique.
+- Mémorisation : moitié d'un reçu donnée en tokens (pas de re-tokenisation à la coupure), part de
   la suite reproduite mot pour mot ; témoin : 100 reçus synthétiques jamais vus.
-- Constat pour J5 : avec l'exemple complet, l'invite fait environ 1 000 jetons ; l'élève
+- Constat pour J5 : avec l'exemple complet, le prompt fait environ 1 000 tokens ; l'élève
   fine-tuné aura besoin d'une consigne courte.
 
 ## J5 - Données d'entraînement
@@ -291,9 +291,9 @@ Chaque choix : ce que c'est, pourquoi, ce qu'il faut savoir. Les « ref N » ren
 - **Composition** : environ moitié réel, moitié synthétique. Les copies bruitées du réel sont
   refaites à partir des reçus du professeur (les copies déjà produites portent la référence).
 - **Consigne de l'élève** : courte, sans exemple, identique à l'entraînement et en production.
-- **Format de sortie** : JSON compact, clés à null omises (un tiers de jetons générés en moins
+- **Format de sortie** : JSON compact, clés à null omises (un tiers de tokens générés en moins
   à la médiane : 107 contre 159).
-- **Longueur** : 1 024 jetons au plus ; les exemples plus longs sont écartés, jamais tronqués
+- **Longueur** : 1 024 tokens au plus ; les exemples plus longs sont écartés, jamais tronqués
   (une cible tronquée apprendrait à couper le JSON). Le test reste évalué en entier.
 - **Bruit** : réglages par défaut, non calibrés ; la validation est corrigée à la main comme le
   reste de CORD, il n'y a pas de vrai OCR à imiter.
@@ -317,11 +317,11 @@ Chaque choix : ce que c'est, pourquoi, ce qu'il faut savoir. Les « ref N » ren
   définitifs, avec leur graine, seront dans le manifeste du jeu d'entraînement.
 
 ### Consigne et format de l'élève (`src/receipt_distill/eleve.py`)
-- Consigne courte, sans exemple : 126 jetons (contre environ 1 000 pour le professeur). Elle
+- Consigne courte, sans exemple : 126 tokens (contre environ 1 000 pour le professeur). Elle
   nomme les clés dans l'ordre du schéma et demande d'omettre les informations absentes.
 - Réponse : JSON compact sans les clés à null ni les listes de sous-articles vides
-  (`exclude_defaults`). Sur les 390 étiquettes gardées : cible médiane de 99 jetons ; avec la
-  consigne et le gabarit de conversation de Qwen, séquence médiane de 315 jetons, une seule
+  (`exclude_defaults`). Sur les 390 étiquettes gardées : cible médiane de 99 tokens ; avec la
+  consigne et le chat template de Qwen, séquence médiane de 315 tokens, une seule
   au-delà de 1 024.
 - Schéma : toutes les clés sauf `articles` ont une valeur par défaut (null, ou liste vide pour
   les sous-articles). Une clé absente se lit donc comme null, pour tous les systèmes évalués.
@@ -333,8 +333,8 @@ Chaque choix : ce que c'est, pourquoi, ce qu'il faut savoir. Les « ref N » ren
 
 ### Construction du jeu d'entraînement (`uv run poe entrainement-donnees`)
 - Format : JSONL `{id, source, texte, cible}`, la cible étant déjà le JSON compact de l'élève ;
-  le gabarit de conversation est appliqué sur Kaggle.
-- Séquences de plus de 1 024 jetons écartées dans le script d'entraînement, qui tokenise de
+  le chat template est appliqué sur Kaggle.
+- Séquences de plus de 1 024 tokens écartées dans le script d'entraînement, qui tokenise de
   toute façon (environ 1 exemple sur 1 259) ; le script local reste sans `transformers`.
 - Synthétique : 400 reçus propres tirés au hasard, copies bruitées prises parmi les 400 autres
   (800 reçus synthétiques différents vus au lieu de 400 vus deux fois).
@@ -342,8 +342,396 @@ Chaque choix : ce que c'est, pourquoi, ce qu'il faut savoir. Les « ref N » ren
   bruitée n'est gardée que si les deux étiquettes restent lisibles dans le texte. Pour la
   référence, on compare au texte d'origine : 24 annotations de CORD ne sont déjà pas
   recopiables telles quelles (nom en morceaux non contigus), ce n'est pas le bruit qui les perd.
-- Résultat (graine 0) : 1 259 exemples par variante, 390 réels, 242 réels bruités (147 copies
-  identiques écartées, 1 non appariée), 400 synthétiques, 227 synthétiques bruités, soit
-  environ moitié réel, moitié synthétique. Validation : 100 reçus CORD, cible de référence.
-  Deux exécutions donnent des fichiers identiques ; le manifeste garde graine, réglages,
-  révision de CORD, empreintes des deux consignes, bilans et SHA-256.
+- Construction (graine 0), avant décontamination : 1 259 exemples par variante, 390 réels,
+  242 réels bruités (147 copies identiques écartées, 1 non appariée), 400 synthétiques,
+  227 synthétiques bruités. Validation : 100 reçus CORD, cible de référence. Deux exécutions
+  donnent des fichiers identiques ; le manifeste garde graine, réglages, révision de CORD,
+  empreintes des deux consignes, bilans et SHA-256.
+
+### Décontamination : CORD contient des doublons entre ses parties
+- Constat : des reçus de validation et de test se retrouvent dans CORD train, parfois à
+  l'identique (texte et annotation), parfois relus avec de petites erreurs d'OCR
+  (`REDBEAN BRE/D` / `REDBEAN BREAD`), parfois même commande payée autrement. Sans retrait,
+  une partie du test mesurerait la mémoire de l'élève entraîné plutôt que l'extraction.
+- Critère « même commande » : mêmes montants (total et prix des articles, chiffres seuls)
+  et noms d'articles similaires à 90 % au moins (`difflib`, au caractère). On compare la
+  réponse attendue plutôt que le texte : les n-grammes de mots échouent sur des reçus de
+  20 mots en médiane (une erreur d'OCR casse plusieurs n-grammes), la similarité du texte
+  seule confond doublon et « même boutique, autre article au même prix ».
+- Résultat : 34 reçus évalués sur 200 (17 en validation, 17 en test) ont un jumeau dans le
+  jeu ; on retire de l'entraînement leurs 41 reçus d'origine et leurs copies bruitées, soit
+  58 exemples (36 réels, 17 réels bruités, 4 synthétiques, 1 synthétique bruité). Le
+  générateur synthétique avait recréé par hasard quelques reçus d'une ligne.
+- On retire de l'entraînement, pas de l'évaluation : validation et test restent identiques,
+  donc toutes les références déjà mesurées (professeur, élèves de base) restent comparables.
+  Les deux variantes perdent les mêmes exemples, l'ablation garde les mêmes textes.
+- Jeu final : 1 201 exemples par variante, 354 réels, 225 réels bruités, 396 synthétiques,
+  226 synthétiques bruités (48 % de réel). Les 80 paires sont dans le manifeste.
+
+## J6 - Fine-tuning LoRA
+
+### Décisions
+- **Adapter** : rank 16, alpha 32 (scale 2), dropout 0,05, toutes les couches linéaires
+  (q, k, v, o, gate, up, down), soit 196 couches et 18,46 M paramètres entraînables (1,18 %
+  de Qwen2.5-1.5B). A en Kaiming uniforme, B à zéro : le modèle part exactement de la base.
+- **Précision (T4, pas de bf16)** : base gelée en fp16, A et B en fp32 (le GradScaler refuse
+  de dé-scaler des gradients fp16, et les petites mises à jour ne se perdent pas dans
+  l'arrondi), autocast fp16 et GradScaler. Gradient checkpointing désactivé par défaut, en
+  option si la mémoire manque.
+- **Séquences** : chat template Qwen (system, user, assistant), labels à -100 sauf sur
+  `cible + <|im_end|>`, séquences de plus de 1 024 tokens exclues. Les logits ne sont
+  calculés que sur les positions étiquetées : avec un vocabulaire de 152 000 tokens, ce sont
+  eux qui coûtent le plus de mémoire.
+- **Optimisation** : AdamW, weight decay 0, gradient clipping 1,0 ; learning rate de pic
+  2e-4, warmup 5 %, puis cosinus jusqu'à 0 ; micro-batch 2 × accumulation 8 (batch
+  effectif 16 ; voir l'incident mémoire plus bas), padding au plus long du batch ; 3 epochs ; seed 0.
+- **Sélection** : loss de validation tous les 25 steps (diagnostic) ; à chaque fin d'epoch,
+  génération sur les 100 reçus de validation, et le meilleur checkpoint est celui de la
+  meilleure F1 Donut, pas de la meilleure loss. Seul l'adapter est sauvegardé.
+- **Runs** : un run d'essai de 20 steps, un sweep du learning rate (1e-4, 2e-4, 4e-4) en
+  runs complets sur la variante distillation, puis l'ablation référence avec le learning
+  rate retenu.
+- **Traçabilité** : révision exacte de Qwen, SHA-256 des données, config et commit du code
+  dans le journal du run.
+
+### LoRA codé à la main (`src/receipt_distill/lora.py`)
+- `LoRALinear` enveloppe une couche gelée : `W x + scale · B (A dropout(x))`, A et B castés
+  dans le type de l'entrée, donc compatible fp32 (tests sur CPU) et autocast fp16 (Kaggle).
+- `injecter` gèle tout le modèle puis remplace les couches ciblées ; `fusionner` remplace
+  chaque couche LoRA par une couche simple de poids `W + scale · B A` (calculé en fp32),
+  pour la conversion GGUF ; `sauvegarder` et `charger` ne manipulent que l'adapter.
+- torch vient d'un groupe `torch` par défaut, depuis l'index CPU de PyTorch (celui de PyPI
+  tire les bibliothèques CUDA sous Linux) ; il n'est pas dans les dépendances du paquet,
+  pour ne pas toucher au torch CUDA déjà installé sur Kaggle.
+
+### Séquences et loss (`src/receipt_distill/sequences.py`)
+- Prompt = chat template avec `add_generation_prompt=True`, exactement comme à l'inférence ;
+  réponse = `cible + <|im_end|>`, tokenisée à part. Vérifié sur les 1 201 exemples : prompt
+  et réponse tokenisés séparément donnent les mêmes tokens que la conversation complète
+  (au `\n` final près, que le modèle n'a pas à apprendre).
+- Labels à -100 sur tout le prompt. Padding à droite avec `<|endoftext|>`, labels à -100 et
+  attention_mask à 0 sur le padding ; batches mélangés par un `random.Random` à seed fixe.
+- Loss : seuls les états cachés qui prédisent un token étiqueté passent par `lm_head`. La
+  fonction renvoie une somme et un nombre de tokens : avec l'accumulation, on divise par le
+  total du batch effectif, pour que chaque token de réponse pèse pareil. Vérifié égal à la
+  loss de transformers sur un petit Qwen2 aléatoire.
+- Le test sur le vrai tokenizer Qwen tourne en local (groupe explo, tokenizer en cache) ; en
+  CI, un faux tokenizer caractère par caractère couvre la même logique.
+
+### Journal du run (`src/receipt_distill/journal.py`)
+- Contrat entre le script Kaggle et le notebook des courbes : un événement par ligne JSON,
+  validé par pydantic (champs obligatoires, aucun champ inconnu), écrit à la suite et vidé
+  à chaque ligne pour survivre à un run coupé.
+- Cinq types : `debut` (config, modèle et révision, SHA-256 des données, commit du code,
+  exemples exclus, GPU), `pas` (loss, learning rate, norme du gradient avant clipping, scale
+  du GradScaler, step sauté, tokens/s, mémoire max), `eval` (loss de validation), `epoque`
+  (métriques de la tâche par génération, meilleur checkpoint), `fin`.
+- Les valeurs infinies et NaN sont conservées (`Infinity`, `NaN`) : un gradient infini est
+  justement ce qu'on cherche à voir en fp16.
+
+### Génération, schedule et script Kaggle
+- `generation.py` : décodage greedy par batches de longueurs voisines, padding à gauche,
+  arrêt à `<|im_end|>`, même prompt qu'à l'entraînement. Testé : la génération par batches
+  donne exactement les sorties de la génération un par un (petit Qwen2 aléatoire).
+- `optimisation.py` : facteur du learning rate (warmup linéaire puis cosinus jusqu'à 0) et
+  nombre de steps par epoch (1 191 séquences, micro-batch 2, accumulation 8 : 75 steps).
+- `kaggle/entrainement/entrainement.py` : une constante `PHASE` choisit les runs (`essai` :
+  20 steps et génération sur 16 reçus ; `sweep` : 1e-4, 2e-4, 4e-4 à la suite dans la même
+  session ; `ablation` : variante référence au learning rate retenu). Chaque run recharge le
+  modèle de base, à la révision `989aa79…` du Hub. Les métriques de fin d'epoch sont celles
+  du harnais (`evaluer_systeme`, `agreger`), sur CORD validation lu depuis le Hub.
+- La loss d'un step est la somme sur ses 4 micro-batches divisée par le nombre total de
+  tokens de réponse : chaque token pèse pareil. Le clipping se fait après `unscale_`, sur
+  les vrais gradients ; un step sauté se lit à la baisse du scale du GradScaler.
+- Essai local avant tout envoi : la même boucle sur CPU, avec un Qwen2 minuscule aléatoire,
+  le vrai tokenizer et les vraies données (4 steps). Loss de départ 11,88, proche de
+  ln(151 665) = 11,93 attendu pour un modèle aléatoire ; journal relu et validé, adapter
+  rechargé. Le script choisit donc `cuda` ou `cpu` et n'installe le paquet que sur Kaggle.
+- `notebooks/courbes_entrainement.py` lit les journaux de `data/kaggle/entrainement/<run>/` :
+  loss d'entraînement et de validation, learning rate, norme du gradient et seuil de
+  clipping, scale du GradScaler et steps sautés, débit et mémoire, métriques par epoch,
+  comparaison des runs.
+
+### Incident : manque de mémoire au premier run d'essai
+- Avec un micro-batch de 4, le run d'essai s'est arrêté avant le 10ᵉ step : `CUDA out of
+  memory`, 13,7 Go alloués sur les 14,6 Go du T4. Les activations gardées pour le backward
+  (séquences jusqu'à 1 024 tokens, copies d'entrée du dropout LoRA dans 7 couches par bloc)
+  dépassent largement les poids (3,1 Go) et l'état d'AdamW (0,3 Go).
+- Correctif : micro-batch 2 × accumulation 8. Le batch effectif reste de 16 et la loss reste
+  normalisée par le total de tokens de réponse : les mises à jour sont les mêmes, le pic
+  d'activations est divisé par deux. Préféré au gradient checkpointing (environ 30 % plus
+  lent), qui reste en option.
+- Sonde mémoire au début de chaque run : forward/backward sur le micro-batch des séquences
+  les plus longues, pic inscrit dans le journal (`memoire_pire_cas`). Un manque de mémoire
+  apparaît dès la première minute, pas au milieu d'un sweep. Ajout de
+  `PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True` contre la fragmentation.
+- Deuxième essai (micro-batch 2) : la sonde a échoué dès la première minute, 14,2 Go alloués
+  au backward. Les activations du MLP (dimension intermédiaire 8 960, plus les copies du
+  dropout LoRA : environ 250 Mo par couche, 28 couches) et surtout les logits : les reçus
+  synthétiques les plus longs ont une réponse de près de 1 000 tokens, donc environ 2 000
+  positions × 151 936 tokens de vocabulaire, en fp16 puis fp32, plus leur gradient.
+- Correctif : gradient checkpointing activé (chaque couche ne garde que son entrée et
+  recalcule le reste au backward ; les masques de dropout sont identiques, PyTorch restaure
+  l'état aléatoire) et loss calculée par morceaux de 1 024 positions, chacun en checkpoint
+  (`perte(..., morceau=1024)`) : un seul morceau de logits en mémoire à la fois. Testé :
+  même valeur et mêmes gradients qu'en un seul bloc.
+
+### Run d'essai (20 steps, génération sur 16 reçus de validation)
+- Sonde : 5,24 Go au pire cas ; 4,89 Go au plus pendant l'entraînement (sur 14,6 Go).
+- 830 à 1 110 tokens/s, soit environ 8 min par epoch et 30 à 35 min par run complet.
+- Scale du GradScaler stable à 65 536, aucun step sauté ; norme du gradient 0,28 à 0,39,
+  sous le seuil de clipping.
+- Loss 0,128 → 0,068 (entraînement), 0,087 → 0,079 (validation).
+- Après 20 steps seulement : 15 JSON valides sur 16, total correct 87,5 %, F1 Donut 74,4 %
+  (élève de base sur toute la validation : 55,3 %). Le JSON invalide contient une clé
+  inventée (`discount`) : la grammaire du J8 l'empêchera au service.
+
+### Sweep du learning rate (variante distillation, 3 epochs, 100 reçus de validation)
+| Learning rate | F1 Donut (meilleure epoch) | Total correct | Reçu correct | Loss de validation min. |
+|---|---|---|---|---|
+| 1e-4 | 82,1 % (e3) | 95 % | 47 % | 0,053 (step 75) |
+| 2e-4 | **84,5 %** (e2) | 97 % | 50 % | 0,048 (step 75) |
+| 4e-4 | 84,1 % (e3) | 97 % | 54 % | 0,044 (step 75) |
+
+- Les trois runs sont stables : aucun step sauté, scale du GradScaler constant, norme du gradient
+  au plus 0,51, 4,9 Go de mémoire, environ 1 030 tokens/s, 24 min par run.
+- La loss de validation atteint son minimum en fin d'epoch 1 puis remonte légèrement, alors que
+  les métriques de génération continuent de progresser ou se stabilisent : la sélection du
+  checkpoint sur la F1 Donut, et non sur la loss, est justifiée.
+- 1e-4 est nettement en dessous. Entre 2e-4 et 4e-4, l'écart (0,3 point sur 100 reçus) est
+  dans le bruit. On retient **2e-4**, la valeur prévue au départ et la meilleure F1 Donut.
+
+### Convention des quantités et F1 Donut
+- CORD recopie la quantité telle qu'imprimée (`1 x`, `x1`, `1X`) ; le professeur n'en garde que
+  le nombre (`1`), et ajoute parfois `1` là où CORD n'a rien. La F1 de Donut, calculée sur les
+  chaînes brutes, compte cette différence de convention comme une erreur.
+- Effet mesuré (F1 Donut brute → quantités ramenées à leur nombre des deux côtés) :
+
+| Système | Brute | Quantités normalisées |
+|---|---|---|
+| Professeur, test | 81,2 % | 84,1 % |
+| Élève distillation 2e-4, epoch 2, validation | 84,5 % | 86,7 % |
+| Cibles du professeur contre CORD (354 reçus réels du train) | 82,5 % | 85,8 % |
+
+- La convention coûte 2 à 3 points ; elle ne change pas le classement du sweep. Même
+  normalisées, les cibles du professeur ne s'accordent avec CORD qu'à 85,8 % (noms, champs
+  ajoutés ou omis) : c'est le plafond de la variante distillation mesurée contre CORD, et
+  l'élève l'atteint.
+- La variante référence apprend la convention de CORD : elle part avec 2 à 3 points d'avance
+  mécanique sur la F1 brute. L'ablation se lit donc aussi sur la F1 à quantités normalisées et
+  sur les métriques structurées.
+- Décisions : la F1 Donut brute reste la métrique officielle (définition de Donut) et sert à
+  choisir le checkpoint ; `f1_donut_quantites` est ajoutée comme métrique secondaire dans
+  tous les rapports ; les cibles du professeur ne sont pas modifiées (une quantité en nombre
+  est plus utile à l'usage que la chaîne recopiée).
+
+### Évaluation finale sur le test
+- Le test n'est évalué qu'une fois, après que tous les choix ont été figés sur la validation
+  (learning rate, checkpoint, variantes, prompt, réglages de génération).
+- Systèmes : élève de base (Qwen2.5-1.5B sans LoRA), professeur (gpt-oss-120b), élève
+  distillation et élève référence (meilleur checkpoint de chacun, learning rate 2e-4), sur les
+  100 reçus du test CORD ; F1 Donut brute et à quantités normalisées, IC bootstrap à 95 %,
+  écarts appariés et McNemar.
+- Test bruité (`poe synthetique --test`, graine 0) : 55 reçus (45 copies identiques à
+  l'original écartées). Évalué pour le professeur et les deux élèves entraînés.
+- Génération sur Kaggle (phase `evaluation`, sans entraînement) : Dataset
+  `receipt-distill-evaluation` avec les deux adapters, `test.jsonl` et `cord_test_bruite.jsonl`
+  (copies exactes des fichiers locaux, évalués ensuite en local par `poe evaluer`).
+
+### Ablation : distillation contre référence (validation, learning rate 2e-4, mêmes textes)
+Seules les cibles diffèrent : réponses du professeur (distillation) ou annotations CORD
+(référence). Meilleur checkpoint de chacun (epoch 2 et epoch 3), IC bootstrap appariés à 95 %.
+
+| Métrique | Distillation | Référence | Écart (IC 95 %) |
+|---|---|---|---|
+| F1 Donut brute | 84,5 % | 87,4 % | +2,9 [+0,7 ; +5,2] |
+| F1 Donut, quantités normalisées | 86,7 % | 88,0 % | +1,3 [-0,5 ; +3,0] |
+| Reçu entièrement correct | 50 % | 59 % | +9 [+1 ; +17], McNemar p = 0,049 |
+| Total correct | 97 % | 95 % | -2 [-5 ; 0] |
+| F1 champs | 93,7 % | 96,2 % | +2,5 [0,0 ; +5,5] |
+| TED acc | 92,0 % | 93,1 % | +1,1 [-0,3 ; +2,4] |
+
+- La référence est meilleure contre CORD, ce qui est attendu : elle apprend la convention
+  d'annotation de l'évaluateur. Une fois les quantités normalisées, l'écart de F1 Donut
+  n'est plus significatif ; il reste un écart sur les reçus entièrement corrects.
+- La distillation atteint 98,5 % de la F1 à quantités normalisées de la référence sans
+  aucune annotation humaine : c'est l'argument du projet, à présenter avec ces chiffres.
+- La loss de validation, calculée sur les cibles CORD, favorise mécaniquement la référence :
+  elle ne sert pas à comparer les variantes.
+- La référence progresse encore à l'epoch 3, la distillation plafonne dès l'epoch 2. Le
+  protocole (3 epochs pour les deux) n'est pas modifié après coup.
+
+### Résultats finaux sur le test (évalué une seule fois)
+100 reçus du test CORD ; IC bootstrap à 95 % entre crochets.
+
+| Métrique | Élève de base | Professeur | Élève distillé | Élève référence |
+|---|---|---|---|---|
+| F1 Donut | 54,4 % | 81,2 % | 84,9 % [80,3 ; 89,0] | 89,2 % |
+| F1 Donut, quantités normalisées | 56,4 % | 84,1 % | 87,3 % | 89,5 % |
+| TED acc | 63,8 % | 82,1 % | 91,0 % | 91,3 % |
+| Reçu entièrement correct | 5 % | 37 % | 49 % | 55 % |
+| Total correct | 77 % | 88 % | 95 % | 94 % |
+| F1 champs | 76,9 % | 90,2 % | 94,4 % | 93,3 % |
+| JSON valide | 100 % | 97 % | 99 % | 99 % |
+
+- Élève distillé contre élève de base : +30,5 points de F1 Donut [+25,5 ; +35,7].
+- Élève distillé contre professeur : +12 points de reçus corrects [+3 ; +21], McNemar
+  p = 0,023 ; +7 points sur le total [+1 ; +14] ; +3,6 points de F1 Donut [-0,2 ; +7,3].
+  L'élève de 1,5 milliard de paramètres fait au moins aussi bien que le professeur.
+- Élève référence contre élève distillé : +4,3 points de F1 Donut brute [+1,1 ; +8,0], mais
+  +2,3 [-0,6 ; +5,6] une fois les quantités normalisées, +6 points de reçus corrects
+  (p = 0,24), -1 point sur le total : écarts non significatifs hors convention d'annotation.
+- Composition des cibles de la variante distillation : réponses du professeur sur les 579
+  exemples réels (bruités ou non), vérité du générateur sur les 622 exemples synthétiques
+  (identiques dans les deux variantes). Aucune annotation humaine. Le dépassement du
+  professeur vient vraisemblablement de là (structure apprise sur une vérité exacte, comme le
+  prix unitaire : F1 86,7 % contre 69,9 %) et de la régularité de l'élève (format constant).
+
+### Test bruité (55 reçus, erreurs d'OCR simulées)
+| Métrique | Professeur | Élève distillé | Élève référence |
+|---|---|---|---|
+| F1 Donut | 75,2 % | 78,4 % | 84,6 % |
+| Reçu entièrement correct | 24 % | 35 % | 49 % |
+| Total correct | 87 % | 91 % | 93 % |
+| JSON valide | 93 % | 98 % | 96 % |
+
+- L'élève distillé perd 6,5 points de F1 Donut entre le test et le test bruité, comme le
+  professeur (6,0). Les fusions de lignes et les inversions sont les bruits les plus coûteux
+  (F1 Donut 66 % et 74 %, contre 78 % pour les mots altérés), sur de petits effectifs.
+- Sur ce jeu, la référence devance nettement l'élève distillé (+6,2 points de F1 Donut,
+  +14,5 points de reçus corrects, p = 0,02) : l'écart s'y creuse, à signaler.
+
+## J8 : fusion, GGUF, quantification, décodage contraint
+
+### Décisions
+- Fusion, conversion, quantification et matrice de qualité sur Kaggle (llama.cpp compilé avec
+  CUDA, tag `b12977` fixé) ; latence mesurée en local sur CPU (binaire officiel du même tag).
+- Fusion W + (alpha/r) B A en fp16, contrôlée : écart maximal des logits du premier token et
+  réponses greedy identiques avant et après, sur 3 reçus témoins.
+- GGUF F16 (référence), Q8_0, Q4_K_M avec imatrix calculée sur 200 exemples d'entraînement
+  (prompt et réponse), jamais sur la validation ni le test.
+- Le serveur reçoit les tokens du prompt calculés par `prompt()` : mêmes tokens qu'à
+  l'entraînement, le chat template du GGUF n'est pas utilisé. Greedy, arrêt sur `<|im_end|>`.
+- Décodage contraint : `contrainte.schema_reponse()` décrit exactement les cibles (JSON compact,
+  ordre des clés du schéma Pydantic, clés vides omises, chaînes, aucune clé inconnue) ;
+  llama.cpp le convertit en GBNF. Les 2 502 cibles (distillation, référence, validation) sont
+  conformes (test) ; 99 % des réponses de l'élève sur la validation le sont déjà sans contrainte.
+- Matrice {F16, Q8_0, Q4_K_M} x {libre, contraint} sur la validation. Règle fixée avant les
+  résultats : Q8_0 par défaut ; Q4_K_M retenu si sa perte face à F16 est d'au plus 1 point de
+  F1 Donut et 2 points de total correct ; contrainte activée si elle ne baisse pas la F1 Donut.
+- La configuration retenue est passée une seule fois sur le test (phase `controle`) : contrôle
+  de la version servie, pas une sélection.
+
+### Incident : premier run arrêté à la configuration de llama.cpp
+- CMake ne trouve pas `libcuda.so` (bibliothèque du pilote) sur l'image Kaggle : la cible
+  `CUDA::cuda_driver` manque. Option `GGML_CUDA_NO_VMM=ON` : llama.cpp se passe du pilote au link
+  et alloue la mémoire du GPU par le chemin classique ; les calculs ne changent pas.
+- `json_schema_to_grammar.py` n'existe plus dans llama.cpp : la grammaire GBNF est lue dans la
+  réponse du serveur, c'est donc exactement celle qui a contraint la génération.
+- imatrix avec `--parse-special` : sans cette option, `<|im_start|>` et `<|im_end|>` seraient
+  découpés en texte ordinaire, et la calibration ne verrait pas les vrais tokens du prompt.
+- Un seul slot sur le serveur (`-np 1`) : tout le contexte va à la requête en cours.
+
+### Incident : pénalité de répétition héritée de Qwen
+- Premier passage de la matrice : F1 Donut 79,8 % en F16 sur la validation, contre 84,5 % avec
+  Hugging Face et les mêmes poids. La quantification n'est pas en cause.
+- Cause : le `generation_config` de Qwen contient `repetition_penalty: 1.1`. La conversion le
+  copie dans le GGUF et `llama-server` l'applique, même en greedy. `modele.generate()` l'applique
+  aussi : `do_sample=False` ne la désactive pas. Les deux n'ont pas la même portée (64 derniers
+  tokens pour llama.cpp, prompt entier et réponse pour Hugging Face), d'où l'écart.
+- Conséquence : **toutes les évaluations de l'élève ci-dessus (base, sweep, ablation, test, test
+  bruité) ont été générées avec cette pénalité**, inadaptée à une tâche de recopie. Celles du
+  professeur (API) ne sont pas concernées. L'entraînement et les adapters non plus, mais le choix
+  du learning rate et de l'epoch s'est fait sur des générations pénalisées.
+- Correction : pénalité neutre explicite (1.0) dans `generer()` et dans les requêtes au serveur,
+  `generation_config` neutralisé avant la conversion, test de non-régression.
+- Contrôle ajouté : le modèle fusionné est évalué avec Hugging Face dans le même run que le GGUF
+  F16. La règle de décision n'est appliquée que si les deux concordent.
+
+### Matrice de quantification (validation, sans pénalité)
+| | Hugging Face | F16 | Q8_0 | Q4_K_M |
+|---|---|---|---|---|
+| Taille | | 3,1 Go | 1,64 Go | 0,98 Go |
+| F1 Donut, libre | 84,6 % | 84,5 % | 84,4 % | 83,8 % |
+| F1 Donut, contraint | | 84,6 % | 84,4 % | 83,9 % |
+| Total correct, contraint | 96 % (libre) | 96 % | 97 % | 95 % |
+| Reçu correct, contraint | 49 % (libre) | 47 % | 47 % | 41 % |
+
+- Hugging Face et F16 concordent : la conversion est fidèle, la règle fixée à l'avance s'applique.
+- Décodage contraint activé : F1 Donut jamais en baisse, 100 % de réponses conformes au schéma.
+- **Q4_K_M retenu** : -0,7 point de F1 Donut et -1 point de total correct face au F16, dans les
+  limites fixées. Il perd aussi 6 points de reçus entièrement corrects, métrique absente de la
+  règle : la règle n'est pas changée après coup, la perte est publiée.
+- Effet de la pénalité de Qwen sur l'élève distillé (validation, Hugging Face) : négligeable
+  (F1 Donut 84,5 % avec, 84,6 % sans ; reçus corrects 50 % et 49 %). Elle pesait surtout dans
+  llama.cpp.
+
+### Reprise des évaluations sans pénalité
+- Test et test bruité régénérés pour les élèves distillé et référence, références avant
+  entraînement (élèves de base, mémorisation) régénérées avec la même correction. Aucun réglage
+  n'est choisi sur ces résultats ; les deux séries de scores sont conservées.
+- Contrôle du modèle servi (Q4_K_M contraint, test, une seule fois) fait en local sur CPU avec le
+  GGUF et le binaire officiels (`scripts/mesurer_service.py`), plutôt que sur un GGUF reconstruit
+  sur Kaggle : c'est le fichier et le moteur de la production.
+
+### Résultats finaux sans pénalité de répétition (test, remplacent la première série)
+100 reçus du test CORD ; entre parenthèses, la première série, générée avec la pénalité de Qwen.
+
+| Métrique | Élève de base | Professeur | Élève distillé | Élève référence |
+|---|---|---|---|---|
+| F1 Donut | 49,6 % (54,4) | 81,2 % | 85,6 % (84,9) | 90,4 % (89,2) |
+| F1 Donut, quantités normalisées | 51,7 % (56,4) | 84,1 % | 88,0 % (87,3) | 90,7 % (89,5) |
+| TED acc | 61,7 % (63,8) | 82,1 % | 90,7 % (91,0) | 91,4 % (91,3) |
+| Reçu entièrement correct | 2 % (5) | 37 % | 49 % (49) | 59 % (55) |
+| Total correct | 89 % (77) | 88 % | 94 % (95) | 94 % (94) |
+| F1 champs | 68,4 % (76,9) | 90,2 % | 93,6 % (94,4) | 93,9 % (93,3) |
+| JSON valide | 98 % (100) | 97 % | 99 % (99) | 98 % (99) |
+
+- Élève distillé contre professeur : +4,4 points de F1 Donut [+0,6 ; +7,9], +12 points de reçus
+  corrects [+3 ; +21], McNemar p = 0,023 ; +6 points sur le total [0 ; +12], p = 0,11.
+- Élève référence contre élève distillé : +4,8 points de F1 Donut [+1,8 ; +7,7], +2,8 à quantités
+  normalisées [+0,1 ; +5,4], +10 points de reçus corrects [+2 ; +18], p = 0,031 ; total identique.
+  **L'écart est désormais significatif, y compris hors convention des quantités** : la
+  conclusion de la première série (« non significatif ») est corrigée.
+- Élève de base : la pénalité améliorait sa F1 Donut (elle limite ses répétitions) mais abîmait
+  son total. Son total correct atteint 89 % sans entraînement : l'apport de la distillation
+  est dans la structure (articles, champs), pas dans la lecture du total.
+- Test bruité (55 reçus) : F1 Donut 78,9 % pour le distillé (78,4) et 85,4 % pour la référence
+  (84,6) ; reçus corrects 38 % et 53 %. Le distillé dépasse le professeur sur les reçus corrects
+  (+14,5 points, p = 0,039), la référence dépasse le distillé d'autant (p = 0,039).
+- Mémorisation sans pénalité : 5,3 % de la suite reproduite sur CORD test, contre 6,4 % sur des
+  reçus synthétiques jamais vus ; aucun reçu de CORD à moitié reproduit. Pas de signe de
+  contamination, conclusion inchangée.
+
+### Contrôle du modèle servi : Q4_K_M ajoute des sous-totaux
+- Q4_K_M contraint, 100 reçus du test en local sur CPU : F1 Donut 84,3 %, total correct 93 %,
+  JSON valide 100 %, mais reçus entièrement corrects **38 %**, contre 49 % avec Hugging Face.
+- Cause principale : il ajoute un `sous_total` à des reçus qui n'en ont pas, le plus souvent en
+  recopiant le total (13 ajouts face à l'élève non quantifié ; sous-total correct 77 % contre
+  87 %). Écart sur les reçus corrects : -11 points [-18 ; -5], McNemar p = 0,003.
+- Le défaut était visible sur la validation : 10 sous-totaux ajoutés par rapport au F16, tous
+  absents de CORD ; aucun avec Q8_0. La règle fixée (F1 Donut et total) n'y est pas sensible.
+
+### Version servie : Q8_0 avec grammaire
+- **Q8_0 remplace Q4_K_M.** La décision est prise après avoir vu le test de Q4_K_M, mais elle
+  repose sur la validation : Q8_0 y équivaut au F16 (reçus corrects 47 % et 47 %, F1 Donut
+  -0,1 point) et n'ajoute aucun sous-total. La règle initiale ne couvrait pas ce défaut.
+- Contrôle sur le test, en local sur CPU avec le GGUF et le binaire de la production :
+
+| Test, 100 reçus | Professeur | Élève distillé (Hugging Face) | Q4_K_M | **Q8_0 (servi)** |
+|---|---|---|---|---|
+| F1 Donut | 81,2 % | 85,6 % | 84,3 % | **86,1 %** |
+| Reçu entièrement correct | 37 % | 49 % | 38 % | **51 %** |
+| Total correct | 88 % | 94 % | 93 % | **94 %** |
+| Sous-total correct | 79 % | 87 % | 77 % | **90 %** |
+| JSON valide | 97 % | 99 % | 100 % | **100 %** |
+
+- Q8_0 contre professeur : +4,9 points de F1 Donut [+1,3 ; +8,3], +14 points de reçus corrects
+  [+5 ; +23], McNemar p = 0,007 ; +6 points sur le total [0 ; +12], p = 0,11.
+- Q8_0 contre l'élève non quantifié : aucun écart significatif, 90 réponses identiques sur 100.
+- Latence sur i5-8365U, 4 threads, sans réutilisation de la consigne, 20 reçus de validation :
+  médiane 14,9 s et p95 23,7 s pour Q8_0, 10,4 s et 14,2 s pour Q4_K_M. Le processeur a ralenti
+  pendant la mesure de Q8_0. Sur les 100 reçus du test : médiane 17,7 s, p95 34,3 s.
+- Le run de contrôle a été interrompu à 98 reçus (mémoire du PC insuffisante) puis repris pour les
+  2 derniers (`--reprendre`) ; les temps des 98 premiers viennent du journal du serveur.
+- Mémoire : environ 2 Go pour le serveur avec Q8_0, à prévoir pour le conteneur.

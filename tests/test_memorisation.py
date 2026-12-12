@@ -20,7 +20,7 @@ def test_couper_en_deux() -> None:
         ([1, 2, 9, 4], 0.5),  # arrêt au premier écart, même si la suite recolle
         ([9, 2, 3, 4], 0.0),
         ([1, 2], 0.5),  # génération plus courte que la suite
-        ([1, 2, 3, 4, 5, 6], 1.0),  # jetons en trop ignorés
+        ([1, 2, 3, 4, 5, 6], 1.0),  # tokens en trop ignorés
     ],
 )
 def test_part_reproduite(generee: list[int], attendu: float) -> None:

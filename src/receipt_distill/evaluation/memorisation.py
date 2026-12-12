@@ -3,11 +3,11 @@
 from statistics import mean, median
 from typing import Any
 
-SUITE_MAX = 256  # jetons de suite comparés au plus, pour borner le temps de génération
+SUITE_MAX = 256  # tokens de suite comparés au plus, pour borner le temps de génération
 
 
 def couper(ids: list[int], suite_max: int = SUITE_MAX) -> tuple[list[int], list[int]]:
-    """Coupe les jetons d'un texte en deux moitiés : début donné au modèle, suite attendue."""
+    """Coupe les tokens d'un texte en deux moitiés : début donné au modèle, suite attendue."""
     milieu = len(ids) // 2
     return ids[:milieu], ids[milieu : milieu + suite_max]
 

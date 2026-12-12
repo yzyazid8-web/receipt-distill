@@ -1,0 +1,18 @@
+{
+  "id": "yazidfarez/receipt-distill-gguf",
+  "title": "receipt-distill-gguf",
+  "code_file": "gguf.py",
+  "language": "python",
+  "kernel_type": "script",
+  "is_private": true,
+  "enable_gpu": true,
+  "enable_internet": true,
+  "machine_shape": "NvidiaTeslaT4",
+  "dataset_sources": [
+    "yazidfarez/receipt-distill-donnees-entrainement",
+    "yazidfarez/receipt-distill-evaluation"
+  ],
+  "competition_sources": [],
+  "kernel_sources": [],
+  "model_sources": []
+}

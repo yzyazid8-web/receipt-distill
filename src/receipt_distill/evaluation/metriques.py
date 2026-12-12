@@ -3,7 +3,7 @@
 from collections import Counter
 from typing import Any
 
-from receipt_distill.donnees.normalisation import CHAMPS_CORD, normaliser
+from receipt_distill.donnees.normalisation import CHAMPS_CORD, normaliser, quantite
 from receipt_distill.evaluation.comparaison import (
     CHAMPS_ARTICLE,
     apparier,
@@ -16,6 +16,34 @@ from receipt_distill.schema import Article, Recu
 
 # sous-champs d'article comptés en F1, plus le nom comparé souplement
 SOUS_CHAMPS = (*CHAMPS_ARTICLE, "nom_souple")
+
+
+# quantités
+
+
+def quantites_canoniques(donnee: Any) -> Any:
+    """Copie d'un JSON brut où chaque quantité devient son nombre : '1 x', 'x1' et '1X' donnent '1'.
+
+    CORD recopie la quantité telle qu'imprimée, le professeur n'en garde que le nombre : la F1 de
+    Donut compte cette différence de convention comme une erreur. Cette forme sert à une F1
+    secondaire qui ne mesure que la valeur extraite ; une quantité sans nombre reste telle quelle.
+    """
+    if isinstance(donnee, dict):
+        return {
+            k: _quantite_canonique(v) if k == "quantite" else quantites_canoniques(v)
+            for k, v in donnee.items()
+        }
+    if isinstance(donnee, list):
+        return [quantites_canoniques(x) for x in donnee]
+    return donnee
+
+
+def _quantite_canonique(valeur: Any) -> Any:
+    """Le nombre d'une quantité en chaîne ('2', '0.25'), ou la valeur d'origine sans nombre."""
+    q = quantite(valeur) if isinstance(valeur, str) else None
+    if q is None:
+        return valeur
+    return str(int(q)) if q.is_integer() else str(q)
 
 
 # comptage
@@ -88,6 +116,9 @@ def evaluer_recu(reponse: str, gt: dict[str, Any]) -> dict[str, Any]:
     # métriques de Donut, sur l'extraction brute (réponse invalide : JSON vide)
     predit_json = predit_brut.model_dump() if predit_brut else {}
     compteur["donut.vp"], compteur["donut.fp_fn"] = comptes_f1(predit_json, vrai_brut.model_dump())
+    compteur["donut_quantites.vp"], compteur["donut_quantites.fp_fn"] = comptes_f1(
+        quantites_canoniques(predit_json), quantites_canoniques(vrai_brut.model_dump())
+    )
 
     return {
         "json_valide": predit is not None,
@@ -141,4 +172,6 @@ def agreger(resultats: list[dict[str, Any]]) -> dict[str, Any]:
         "ted_acc": sum(r["ted_acc"] for r in resultats) / n,
         # F1 de Donut : VP / (VP + (FP + FN) / 2) = f1() avec FP + FN regroupés
         "f1_donut": f1(total["donut.vp"], total["donut.fp_fn"], 0),
+        # même F1, quantités ramenées à leur nombre des deux côtés (métrique secondaire)
+        "f1_donut_quantites": f1(total["donut_quantites.vp"], total["donut_quantites.fp_fn"], 0),
     }

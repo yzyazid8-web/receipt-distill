@@ -67,11 +67,11 @@ def _(charger, depuis_cord, mo):
 @app.cell
 def _(mo):
     mo.md(r"""
-    ## 1. Quelle longueur en jetons ?
+    ## 1. Quelle longueur en tokens ?
 
     Texte d'entrée et cible (JSON compact de l'extraction brute), avec le tokenizer de
-    Qwen2.5. La consigne (environ 150 jetons) s'ajoute à la séquence. La limite fixée pour
-    l'entraînement est de **1 024 jetons**.
+    Qwen2.5. La consigne (environ 150 tokens) s'ajoute à la séquence. La limite fixée pour
+    l'entraînement est de **1 024 tokens**.
     """)
     return
 
@@ -113,7 +113,7 @@ def _(alt, bruts, mo, pd, sources):
             .transform_density("sequence", groupby=["source"], as_=["sequence", "densite"])
             .mark_line()
             .encode(
-                x=alt.X("sequence:Q", title="Jetons par séquence"),
+                x=alt.X("sequence:Q", title="Tokens par séquence"),
                 y=alt.Y("densite:Q", title=None, axis=None),
                 color=alt.Color("source:N", title=None),
             )

@@ -255,11 +255,11 @@ def _(feuilles, parties, pd):
 @app.cell
 def _(mo):
     mo.md(r"""
-    ## 6. Quelle longueur en jetons ?
+    ## 6. Quelle longueur en tokens ?
 
     Longueur, avec le tokenizer de Qwen2.5, du texte d'entrée et de la cible (JSON compact) :
     elle fixe la longueur maximale des séquences à l'entraînement, et donc la mémoire du T4.
-    La consigne (environ 150 jetons) s'y ajoute.
+    La consigne (environ 150 tokens) s'y ajoute.
     """)
     return
 
@@ -292,7 +292,7 @@ def _(json, mo, parties, pd):
             .describe(percentiles=[0.5, 0.95, 0.99])
             .round(0),
             mo.md(
-                f"Séquences de plus de 1 024 jetons : **{(longueurs['sequence'] > 1024).mean():.1%}**"
+                f"Séquences de plus de 1 024 tokens : **{(longueurs['sequence'] > 1024).mean():.1%}**"
             ),
         ]
     )
