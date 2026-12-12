@@ -877,3 +877,17 @@ Seules les cibles diffèrent : réponses du professeur (distillation) ou annotat
 - Correction : présence du client vérifiée toutes les 0,5 s, calcul annulé s'il est parti.
   Avec le vrai modèle, après 4 abandons, le client suivant recevait un 503 ; il est servi en
   12,1 s, comme sur un service au repos (13,2 s). Pause de 30 s ajoutée entre les paliers.
+
+### Second passage du test de charge
+- Même image avant correction, pause entre les paliers, mais un autre processeur (AMD EPYC 7763) :
+  aucun refus, p50 de 6,3 s / 11,2 s / 23,2 s à 1, 2 et 4 utilisateurs, 540 à 580 reçus par heure,
+  0,38 $ pour 1 000 reçus en continu.
+- Le processeur attribué change donc la vitesse d'environ 1,5 fois. Fourchette à retenir : 580 à
+  900 reçus par heure, 0,24 à 0,38 $ pour 1 000 reçus à pleine charge.
+
+### Déploiement
+- Azure Container Apps, Bicep (`infra/main.bicep`), environnement existant réutilisé, image
+  désignée par le commit plutôt que par `latest` : on sait toujours ce qui tourne.
+- 0 à 1 réplica : gratuit au repos, dépense bornée. Contrepartie : un réveil à mesurer.
+- Pas de clé Groq en production : la démo publique n'envoie aucun reçu à un tiers, et un visiteur
+  ne peut pas consommer le quota.
