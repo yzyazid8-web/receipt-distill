@@ -42,7 +42,7 @@ def sse(*corps: dict) -> str:
 def test_prompt_identique_au_chat_template():
     """Même texte que le chat template du tokenizer utilisé à l'entraînement."""
     transformers = pytest.importorskip("transformers")
-    from receipt_distill.professeur import messages
+    from receipt_distill.conversation import messages
 
     try:
         tok = transformers.AutoTokenizer.from_pretrained(

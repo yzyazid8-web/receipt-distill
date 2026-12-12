@@ -33,8 +33,8 @@ Chaque choix : ce que c'est, pourquoi, ce qu'il faut savoir. Les « ref N » ren
 
 ### Vérification 1 — Quota GPU Kaggle
 - **Résultat (06/12/2026)** : 30 h de GPU par semaine, remise à zéro le samedi
-  (`kaggle quota`, CLI ≥ 2.2.5). Confirme le chiffre de source secondaire du rapport (§ 9.4).
-- **À savoir** : seul le T4 ×2 est gratuit depuis le retrait du P100 (ref 45) ; pas de bf16.
+  (`kaggle quota`, CLI ≥ 2.2.5).
+- **À savoir** : seul le T4 ×2 est gratuit depuis le retrait du P100 (ref 12) ; pas de bf16.
 
 ### Vérification 2 — Structure réelle de CORD
 - **Résultat** : `ground_truth` est une chaîne JSON avec les clés `gt_parse`, `meta`,
@@ -48,7 +48,7 @@ Chaque choix : ce que c'est, pourquoi, ce qu'il faut savoir. Les « ref N » ren
   - montants négatifs possibles (`changeprice` « -16,000 », arrondi `etc` « -45 ») ;
   - sous-articles dans une clé `sub` (« WELL DONE ») ;
   - champs absents plutôt que vides.
-- **Conséquence** : normalisation obligatoire avant toute métrique (rapport § 12), au J2.
+- **Conséquence** : normalisation obligatoire avant toute métrique, au J2.
 
 ### Texte d'entrée : reconstruit depuis les mots annotés
 - **Quoi** : `texte_ocr()` regroupe les mots par `row_id`, trie les lignes de haut en bas et les mots
@@ -56,13 +56,13 @@ Chaque choix : ce que c'est, pourquoi, ce qu'il faut savoir. Les « ref N » ren
 - **Pourquoi** : CORD ne fournit pas de texte brut ; c'est la façon standard d'obtenir l'entrée
   d'un modèle texte.
 - **À savoir** : le texte est **corrigé à la main** (OCR annoté), donc plus propre qu'un vrai OCR
-  (ref 17). La reconstruction produit déjà des désordres réalistes : sur le 2ᵉ reçu, « PB1 52,815 »
-  sort en deux lignes inversées, exactement le type de bruit étudié par Form Attacks (ref 18).
+  (ref 7). La reconstruction produit déjà des désordres réalistes : sur le 2ᵉ reçu, « PB1 52,815 »
+  sort en deux lignes inversées, exactement le type de bruit étudié par Form Attacks (ref 6).
 
 ### Vérification 3 — Consommation de tokens du professeur
 - **Quoi** : `scripts/mesurer_tokens_groq.py` envoie 10 reçus à gpt-oss-120b et relève
   `usage.total_tokens`, dont les tokens de raisonnement.
-- **Pourquoi** : le quota gratuit est de 200 000 tokens par jour (ref 44) ; c'est ce chiffre qui
+- **Pourquoi** : le quota gratuit est de 200 000 tokens par jour (ref 13) ; c'est ce chiffre qui
   fixe combien de reçus le professeur peut étiqueter par jour.
 - **Résultat (06/12/2026, `reasoning_effort="low"`)** : 558 tokens par reçu en moyenne (375 à
   1 026), dont 60 à 231 tokens de raisonnement, **comptés dans `completion_tokens`** donc dans le
@@ -844,16 +844,11 @@ Seules les cibles diffèrent : réponses du professeur (distillation) ou annotat
 - Premières mesures dans l'image (GitHub Actions, 2 vCPU, 4 Go) : modèle prêt en 3,6 s, 4,9 à 8,5 s
   par reçu sur trois exemples, 1,97 Go de mémoire, image de 1,7 Go.
 
-### Test de charge et coût
+### Test de charge
 - Locust sur l'image publiée, 2 vCPU et 4 Go, paliers de 6 min à 1, 2 et 4 utilisateurs sans temps
   de réflexion (`charge/`, workflow « Charge ») ; 20 reçus tirés de la validation de CORD.
 - Le service traite un reçu à la fois : le débit attendu est constant, la latence croît avec le
   nombre d'utilisateurs. On mesure le temps de calcul à part de l'attente.
-- Coût Azure (Consumption, France Centre) : 2,4e-5 $ par vCPU-seconde et 3e-6 $ par Go-seconde ;
-  180 000 vCPU-s et 360 000 Go-s gratuites par mois. Le temps de démarrage et le délai avant
-  extinction sont facturés comme du calcul, donc un trafic rare coûte plus par reçu.
-- Professeur chez Groq : 0,33 $ et 0,71 $ par million de tokens, 983 et 361 tokens en moyenne par
-  reçu, soit 0,58 $ pour 1 000 reçus. Prix relevés le 12/12/2026.
 - Premier passage (GitHub Actions, AMD EPYC 9V45 limité à 2 vCPU, 6 min par palier) :
 
   | Utilisateurs | Reçus | Latence p50 | Latence p95 | Calcul p50 | Reçus par heure |
@@ -864,10 +859,6 @@ Seules les cibles diffèrent : réponses du professeur (distillation) ou annotat
 
 - Débit plafonné à environ 900 reçus par heure : au-delà d'un utilisateur, on n'ajoute que de
   l'attente. Le processeur d'Azure n'est pas garanti identique : à mesurer après déploiement.
-- Coût : 0,24 $ pour 1 000 reçus si le service est occupé en continu (4,0 s de calcul par reçu),
-  contre 0,58 $ chez Groq. Une seconde facturée coûte 6e-5 $, donc Azure n'est moins cher que sous
-  9,7 s facturées par reçu : un reçu isolé, suivi de 300 s avant extinction, coûte environ 0,018 $,
-  soit 30 fois le professeur. L'économie n'existe qu'avec un trafic soutenu (hors quota gratuit).
 
 ### Incident : le service calculait pour des clients partis
 - Symptôme : 8 886 refus (503) au palier de 4 utilisateurs, alors que la file admet 4 requêtes.
@@ -877,3 +868,23 @@ Seules les cibles diffèrent : réponses du professeur (distillation) ou annotat
 - Correction : présence du client vérifiée toutes les 0,5 s, calcul annulé s'il est parti.
   Avec le vrai modèle, après 4 abandons, le client suivant recevait un 503 ; il est servi en
   12,1 s, comme sur un service au repos (13,2 s). Pause de 30 s ajoutée entre les paliers.
+
+### Second passage du test de charge
+- Même image avant correction, pause entre les paliers, mais un autre processeur (AMD EPYC 7763) :
+  aucun refus, p50 de 6,3 s / 11,2 s / 23,2 s à 1, 2 et 4 utilisateurs, 540 à 580 reçus par heure.
+- Le processeur attribué change donc la vitesse d'environ 1,5 fois. Fourchette à retenir : 580 à
+  900 reçus par heure sur GitHub Actions.
+
+### Déploiement
+- Azure Container Apps, Bicep (`infra/main.bicep`), environnement existant réutilisé, image
+  désignée par le commit plutôt que par `latest` : on sait toujours ce qui tourne.
+- 0 à 1 réplica : rien ne tourne sans visiteur. Contrepartie : le réveil (mesures
+  ci-dessous).
+- Pas de clé Groq en production : la démo publique n'envoie aucun reçu à un tiers, et un visiteur
+  ne peut pas consommer le quota.
+- Mesures sur Azure, 20 reçus du test de charge envoyés un par un : latence p50 de 9,3 s, p95 de
+  14,7 s ; premier morceau du flux en 0,6 s. Environ deux fois plus lent que sur GitHub Actions,
+  avec les mêmes limites.
+- Réveil après 20 min sans requête : 68 s et 73 s avant l'affichage de la page (deux essais). Le
+  modèle se charge en 4 s au plus sur GitHub Actions : l'essentiel viendrait de l'allocation de la
+  machine et du téléchargement de l'image (1,7 Go), non mesurés séparément.
