@@ -711,3 +711,27 @@ Seules les cibles diffèrent : réponses du professeur (distillation) ou annotat
   87 %). Écart sur les reçus corrects : -11 points [-18 ; -5], McNemar p = 0,003.
 - Le défaut était visible sur la validation : 10 sous-totaux ajoutés par rapport au F16, tous
   absents de CORD ; aucun avec Q8_0. La règle fixée (F1 Donut et total) n'y est pas sensible.
+
+### Version servie : Q8_0 avec grammaire
+- **Q8_0 remplace Q4_K_M.** La décision est prise après avoir vu le test de Q4_K_M, mais elle
+  repose sur la validation : Q8_0 y équivaut au F16 (reçus corrects 47 % et 47 %, F1 Donut
+  -0,1 point) et n'ajoute aucun sous-total. La règle initiale ne couvrait pas ce défaut.
+- Contrôle sur le test, en local sur CPU avec le GGUF et le binaire de la production :
+
+| Test, 100 reçus | Professeur | Élève distillé (Hugging Face) | Q4_K_M | **Q8_0 (servi)** |
+|---|---|---|---|---|
+| F1 Donut | 81,2 % | 85,6 % | 84,3 % | **86,1 %** |
+| Reçu entièrement correct | 37 % | 49 % | 38 % | **51 %** |
+| Total correct | 88 % | 94 % | 93 % | **94 %** |
+| Sous-total correct | 79 % | 87 % | 77 % | **90 %** |
+| JSON valide | 97 % | 99 % | 100 % | **100 %** |
+
+- Q8_0 contre professeur : +4,9 points de F1 Donut [+1,3 ; +8,3], +14 points de reçus corrects
+  [+5 ; +23], McNemar p = 0,007 ; +6 points sur le total [0 ; +12], p = 0,11.
+- Q8_0 contre l'élève non quantifié : aucun écart significatif, 90 réponses identiques sur 100.
+- Latence sur i5-8365U, 4 threads, sans réutilisation de la consigne, 20 reçus de validation :
+  médiane 14,9 s et p95 23,7 s pour Q8_0, 10,4 s et 14,2 s pour Q4_K_M. Le processeur a ralenti
+  pendant la mesure de Q8_0. Sur les 100 reçus du test : médiane 17,7 s, p95 34,3 s.
+- Le run de contrôle a été interrompu à 98 reçus (mémoire du PC insuffisante) puis repris pour les
+  2 derniers (`--reprendre`) ; les temps des 98 premiers viennent du journal du serveur.
+- Mémoire : environ 2 Go pour le serveur avec Q8_0, à prévoir pour le conteneur.
