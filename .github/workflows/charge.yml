@@ -1,0 +1,66 @@
+name: Charge
+
+on:
+  pull_request:
+    paths:
+      - charge/**
+      - scripts/resumer_charge.py
+      - .github/workflows/charge.yml
+  workflow_dispatch:
+
+env:
+  IMAGE: ghcr.io/${{ github.repository }}:latest
+  DUREE: 360 # secondes par palier
+
+jobs:
+  charge:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@v5
+
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Lancer l'image publiée (2 vCPU, 4 Go)
+        run: |
+          docker run -d --name service --cpus 2 --memory 4g -p 8000:8000 "$IMAGE"
+          python3 scripts/tester_image.py
+
+      - name: Charger avec 1, 2 puis 4 utilisateurs
+        env:
+          MESURES: mesures.jsonl
+        run: |
+          for n in 1 2 4; do
+            # l'échec d'une requête est compté dans le résumé, il n'arrête pas les paliers
+            uvx locust@2.48.0 -f charge/locustfile.py --headless -u "$n" -r "$n" -t "${DUREE}s" \
+              -H http://127.0.0.1:8000 --only-summary --exit-code-on-error 0
+          done
+
+      - name: Résumer
+        shell: bash # avec pipefail
+        run: |
+          {
+            echo "Processeur : $(lscpu | sed -n 's/^Model name: *//p'), limité à 2 vCPU"
+            echo
+            python3 scripts/resumer_charge.py mesures.jsonl "$DUREE"
+            echo
+            echo "Mémoire : $(docker stats --no-stream --format '{{.MemUsage}}' service)"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: mesures
+          path: mesures.jsonl
+
+      - name: Journal du conteneur
+        if: failure()
+        run: docker logs --tail 100 service

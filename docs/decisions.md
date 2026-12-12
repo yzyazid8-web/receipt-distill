@@ -841,3 +841,16 @@ Seules les cibles diffèrent : réponses du professeur (distillation) ou annotat
 - Contexte de construction en liste blanche (`.dockerignore`) : `.env` et données exclus.
 - GitHub Actions construit l'image sur chaque PR qui la concerne et la teste avec 2 vCPU et 4 Go
   (`scripts/tester_image.py`) ; publication sur ghcr.io depuis `main` seulement.
+- Premières mesures dans l'image (GitHub Actions, 2 vCPU, 4 Go) : modèle prêt en 3,6 s, 4,9 à 8,5 s
+  par reçu sur trois exemples, 1,97 Go de mémoire, image de 1,7 Go.
+
+### Test de charge et coût
+- Locust sur l'image publiée, 2 vCPU et 4 Go, paliers de 6 min à 1, 2 et 4 utilisateurs sans temps
+  de réflexion (`charge/`, workflow « Charge ») ; 20 reçus tirés de la validation de CORD.
+- Le service traite un reçu à la fois : le débit attendu est constant, la latence croît avec le
+  nombre d'utilisateurs. On mesure le temps de calcul à part de l'attente.
+- Coût Azure (Consumption, France Centre) : 2,4e-5 $ par vCPU-seconde et 3e-6 $ par Go-seconde ;
+  180 000 vCPU-s et 360 000 Go-s gratuites par mois. Le temps de démarrage et le délai avant
+  extinction sont facturés comme du calcul, donc un trafic rare coûte plus par reçu.
+- Professeur chez Groq : 0,33 $ et 0,71 $ par million de tokens, 983 et 361 tokens en moyenne par
+  reçu, soit 0,58 $ pour 1 000 reçus. Prix relevés le 12/12/2026.
