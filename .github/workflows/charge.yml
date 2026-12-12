@@ -43,6 +43,7 @@ jobs:
             # l'échec d'une requête est compté dans le résumé, il n'arrête pas les paliers
             uvx locust@2.48.0 -f charge/locustfile.py --headless -u "$n" -r "$n" -t "${DUREE}s" \
               -H http://127.0.0.1:8000 --only-summary --exit-code-on-error 0
+            sleep 30 # les requêtes coupées en fin de palier ne débordent pas sur le suivant
           done
 
       - name: Résumer
