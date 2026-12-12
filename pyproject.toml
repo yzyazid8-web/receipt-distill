@@ -62,13 +62,19 @@ explo = [
 reference = [
     "donut-python>=1.0.9",
 ]
+# API du service, testée dans la CI ; seule partie installée dans l'image
+service = [
+    "fastapi>=0.115",
+    "httpx>=0.28",
+    "uvicorn>=0.34",
+]
 # LoRA et entraînement, testés sur CPU ; sur Kaggle, torch (CUDA) est déjà installé
 torch = [
     "torch>=2.6",
 ]
 
 [tool.uv]
-default-groups = ["dev", "torch"]
+default-groups = ["dev", "torch", "service"]
 
 # torch en version CPU : celle de PyPI tire les bibliothèques CUDA sous Linux (CI)
 [tool.uv.sources]

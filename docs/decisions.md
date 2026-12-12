@@ -735,3 +735,24 @@ Seules les cibles diffèrent : réponses du professeur (distillation) ou annotat
 - Le run de contrôle a été interrompu à 98 reçus (mémoire du PC insuffisante) puis repris pour les
   2 derniers (`--reprendre`) ; les temps des 98 premiers viennent du journal du serveur.
 - Mémoire : environ 2 Go pour le serveur avec Q8_0, à prévoir pour le conteneur.
+
+## J9 : service
+
+### Décisions
+- `llama-server` (moteur évalué au J8) derrière FastAPI ; une requête à la fois, file d'attente.
+- Réutilisation de la consigne (`cache_prompt`) et réponse en flux.
+- Contrôles arithmétiques : une réponse douteuse est **signalée**. Le recours au professeur n'est
+  ajouté que s'il améliore les reçus signalés sur la validation : il est moins bon que l'élève
+  sur le test (37 % de reçus corrects contre 51 %) et enverrait le reçu à un tiers.
+- Image construite dans GitHub Actions ; 2 vCPU et 4 Go au maximum sur Azure.
+
+### Client de llama-server
+- Le prompt est envoyé en texte et découpé par `llama-server` : ni `transformers` ni `torch` dans
+  l'image. Tokens identiques à ceux de l'entraînement sur les 1 000 reçus de CORD
+  (`scripts/verifier_moteur.py`).
+- Les balises spéciales présentes dans un reçu sont neutralisées (`<|` devient `< |`) : un texte ne
+  peut pas fermer son tour et ajouter des instructions.
+- Réutilisation de la consigne : 134 tokens sur environ 215 ne sont plus relus ; réponses
+  identiques sur les 20 reçus de validation comparés. Premier morceau de réponse après 2,8 s
+  (médiane). Mesure faite sur batterie : le gain total est à remesurer sur secteur.
+- Les kernels Kaggle installent désormais le paquet depuis `main`.

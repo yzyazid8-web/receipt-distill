@@ -16,7 +16,7 @@ import urllib.request
 from pathlib import Path
 
 DEPOT = "https://github.com/yzyazid8-web/receipt-distill"
-REVISION = "entrainement"  # branche du dépôt installée sur Kaggle
+REVISION = "main"  # branche du dépôt installée sur Kaggle
 LLAMA_CPP = "https://github.com/ggml-org/llama.cpp"
 TAG_LLAMA = "b12977"  # commit de la release v1.1.1 ; même tag que les binaires Windows
 
