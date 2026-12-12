@@ -31,6 +31,7 @@ parser.add_argument(
 )
 parser.add_argument("--threads", type=int, default=4, help="un par cœur physique")
 parser.add_argument("--cache", action="store_true", help="réutilise la consigne déjà calculée")
+parser.add_argument("--reprendre", action="store_true", help="garde les reçus déjà mesurés")
 parser.add_argument("--nom", required=True, help="nom des fichiers de sortie")
 parser.add_argument(
     "--serveur", type=Path, default=Path("data/outils/llama-b12977/llama-server.exe")
@@ -82,6 +83,11 @@ def centiles(valeurs: list[float]) -> dict[str, float]:
 tok = AutoTokenizer.from_pretrained(MODELE, revision=REVISION_MODELE)
 recus = lire_jsonl(args.recus)[: args.nombre]
 args.sortie.mkdir(parents=True, exist_ok=True)
+reponses = args.sortie / f"{args.nom}.jsonl"
+suivi = args.sortie / f"{args.nom}-mesures.jsonl"  # une ligne par reçu, pour reprendre
+mesures: list[dict] = lire_jsonl(suivi) if args.reprendre else []
+faits = {m["id"] for m in mesures}
+mode = "a" if args.reprendre else "w"
 journal = (args.sortie / f"{args.nom}.log").open("w", encoding="utf-8")
 serveur = subprocess.Popen(
     [str(args.serveur), "-m", str(args.gguf), "-c", "4096", "-np", "1", "-t", str(args.threads)]
@@ -89,30 +95,32 @@ serveur = subprocess.Popen(
     stdout=journal,
     stderr=subprocess.STDOUT,
 )
-mesures: list[dict] = []
 try:
     attendre(serveur)
     completer(prompt(tok, CONSIGNE, recus[0]["texte"]))  # première requête, non mesurée
-    with (args.sortie / f"{args.nom}.jsonl").open("w", encoding="utf-8") as f:
+    with reponses.open(mode, encoding="utf-8") as f, suivi.open(mode, encoding="utf-8") as g:
         for i, r in enumerate(recus, 1):
+            if r["id"] in faits:
+                continue
             debut = time.perf_counter()
             reponse = completer(prompt(tok, CONSIGNE, r["texte"]))
             duree = time.perf_counter() - debut
             t = reponse["timings"]
-            mesures.append(
-                {
-                    "id": r["id"],
-                    "latence_s": duree,
-                    "tokens_prompt": t["prompt_n"],
-                    "tokens_generes": t["predicted_n"],
-                    "tokens_s_prompt": t["prompt_per_second"],
-                    "tokens_s_generation": t["predicted_per_second"],
-                    "conforme": conforme(reponse["content"]),
-                }
-            )
-            f.write(json.dumps({"id": r["id"], "reponse": reponse["content"]}, ensure_ascii=False))
-            f.write("\n")
+            mesure = {
+                "id": r["id"],
+                "latence_s": duree,
+                "tokens_prompt": t["prompt_n"],
+                "tokens_generes": t["predicted_n"],
+                "tokens_s_prompt": t["prompt_per_second"],
+                "tokens_s_generation": t["predicted_per_second"],
+                "conforme": conforme(reponse["content"]),
+            }
+            mesures.append(mesure)
+            ligne = {"id": r["id"], "reponse": reponse["content"]}
+            f.write(json.dumps(ligne, ensure_ascii=False) + "\n")
+            g.write(json.dumps(mesure) + "\n")
             f.flush()
+            g.flush()
             print(f"{i}/{len(recus)} {duree:.1f} s", flush=True)
 finally:
     serveur.terminate()
