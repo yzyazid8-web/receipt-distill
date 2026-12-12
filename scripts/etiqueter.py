@@ -21,7 +21,10 @@ from receipt_distill.professeur import (
 )
 
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument("--partie", default="train", choices=["train", "validation", "test"])
+# le test bruité vient de data/synthetique (poe synthetique --test), le reste de data/cord
+SOURCES = {p: Path("data/cord") for p in ("train", "validation", "test")}
+SOURCES["cord_test_bruite"] = Path("data/synthetique")
+parser.add_argument("--partie", default="train", choices=list(SOURCES))
 parser.add_argument(
     "--nombre", type=int, default=400, help="taille du sous-ensemble tiré au hasard"
 )
@@ -35,7 +38,7 @@ CACHE = Path("data/professeur") / args.partie
 systeme = consigne_depuis(charger(DONNEES, "train"))
 
 # sous-ensemble fixe (graine 0) : les mêmes reçus d'un jour à l'autre
-recus = sous_ensemble(charger(DONNEES, args.partie), args.nombre)
+recus = sous_ensemble(charger(SOURCES[args.partie], args.partie), args.nombre)
 restants = a_faire(recus, CACHE, empreinte(systeme))
 print(f"{args.partie} : {len(recus) - len(restants)} déjà faits, {len(restants)} à faire")
 restants = restants[: args.limite]

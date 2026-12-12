@@ -32,7 +32,7 @@ from receipt_distill.professeur import consigne_depuis, messages  # noqa: E402
 MODELES = {"0.5b": "Qwen/Qwen2.5-0.5B-Instruct", "1.5b": "Qwen/Qwen2.5-1.5B-Instruct"}
 PARTIES = ("validation", "test")
 LOT = 8  # reçus générés ensemble
-JETONS_MAX = 1536  # les cibles dépassent parfois 1 000 jetons : ne pas couper le JSON
+JETONS_MAX = 1536  # les cibles dépassent parfois 1 000 tokens : ne pas couper le JSON
 SORTIE = Path("/kaggle/working")
 
 
@@ -49,7 +49,7 @@ def charger_modele(nom: str) -> tuple[AutoTokenizer, AutoModelForCausalLM]:
 
 @torch.inference_mode()
 def generer(tok, modele, entrees: list[list[int]], jetons_max: int) -> tuple[list[list[int]], int]:
-    """Décodage glouton par lots de jetons ; renvoie les jetons générés de chaque entrée et leur total."""
+    """Décodage glouton par lots de tokens ; renvoie les tokens générés de chaque entrée et leur total."""
     # tri par longueur : des lots homogènes gaspillent moins de remplissage
     ordre = sorted(range(len(entrees)), key=lambda i: len(entrees[i]))
     sorties: dict[int, list[int]] = {}
@@ -59,7 +59,12 @@ def generer(tok, modele, entrees: list[list[int]], jetons_max: int) -> tuple[lis
         lot = [{"input_ids": entrees[i]} for i in indices]
         entree = tok.pad(lot, padding=True, return_tensors="pt").to("cuda")
         genere = modele.generate(
-            **entree, max_new_tokens=jetons_max, do_sample=False, pad_token_id=tok.pad_token_id
+            **entree,
+            max_new_tokens=jetons_max,
+            do_sample=False,
+            # sinon generate() reprend la pénalité 1.1 du generation_config de Qwen, même en greedy
+            repetition_penalty=1.0,
+            pad_token_id=tok.pad_token_id,
         )
         for i, ligne in zip(indices, genere[:, entree["input_ids"].shape[1] :], strict=True):
             ids = [t for t in ligne.tolist() if t != tok.pad_token_id]
@@ -70,7 +75,7 @@ def generer(tok, modele, entrees: list[list[int]], jetons_max: int) -> tuple[lis
 
 def predire(tok, modele, systeme: str, recus: list[dict]) -> tuple[list[dict], dict]:
     """Prédictions au format unique, avec la même consigne et les mêmes messages que le professeur."""
-    # gabarit de chat de Qwen en texte, puis jetons (ses balises spéciales sont reconnues)
+    # chat template de Qwen en texte, puis tokens (ses balises spéciales sont reconnues)
     invites = [
         tok(
             tok.apply_chat_template(
@@ -96,7 +101,7 @@ def predire(tok, modele, systeme: str, recus: list[dict]) -> tuple[list[dict], d
 
 def memorisation(tok, modele, recus: list[dict]) -> tuple[dict, list[float]]:
     """Début du texte brut donné sans consigne ; part de la suite reproduite mot pour mot."""
-    # le début est passé en jetons : re-tokeniser un texte coupé changerait les jetons à la coupure
+    # le début est passé en tokens : re-tokeniser un texte coupé changerait les tokens à la coupure
     coupes = [couper(tok(r["texte"])["input_ids"]) for r in recus]
     generes, _ = generer(tok, modele, [d for d, _ in coupes], max(len(s) for _, s in coupes))
     parts = [part_reproduite(s, g) for (_, s), g in zip(coupes, generes, strict=True)]

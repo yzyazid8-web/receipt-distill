@@ -11,7 +11,13 @@ from receipt_distill.evaluation.comparaison import (
     nom_souple,
     score,
 )
-from receipt_distill.evaluation.metriques import agreger, coherent, evaluer_recu, f1
+from receipt_distill.evaluation.metriques import (
+    agreger,
+    coherent,
+    evaluer_recu,
+    f1,
+    quantites_canoniques,
+)
 from receipt_distill.schema import Article, Recu
 
 GT = {
@@ -125,6 +131,37 @@ def test_reponse_parfaite() -> None:
     assert r["coherent"] is True
     a = agreger([r])
     assert a["f1_champs"] == a["f1_articles"] == a["f1_donut"] == a["ted_acc"] == 1.0
+    assert a["f1_donut_quantites"] == 1.0
+
+
+def test_quantites_canoniques() -> None:
+    """Le nombre seul est gardé, à toute profondeur ; une quantité sans nombre reste telle quelle."""
+    brut = {
+        "articles": [
+            {"quantite": "1 x", "prix": "5,000", "sous_articles": [{"quantite": "x2"}]},
+            {"quantite": "0,5KG"},
+            {"quantite": "X"},
+            {"quantite": None},
+        ],
+        "total": "16,500",
+    }
+    assert quantites_canoniques(brut) == {
+        "articles": [
+            {"quantite": "1", "prix": "5,000", "sous_articles": [{"quantite": "2"}]},
+            {"quantite": "0.5"},
+            {"quantite": "X"},
+            {"quantite": None},
+        ],
+        "total": "16,500",
+    }
+
+
+def test_f1_donut_quantites_ignore_la_convention() -> None:
+    """'2 x' au lieu de '2' : faute pour la F1 de Donut, pas pour sa variante sur les quantités."""
+    gt = {**GT, "menu": [{**GT["menu"][0], "cnt": "2 x"}, GT["menu"][1]]}
+    a = agreger([evaluer_recu(reponse(), gt)])
+    assert a["f1_donut"] < 1.0
+    assert a["f1_donut_quantites"] == 1.0
 
 
 def test_meme_montant_autre_ecriture() -> None:
