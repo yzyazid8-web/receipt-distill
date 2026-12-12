@@ -786,3 +786,20 @@ Seules les cibles diffèrent : réponses du professeur (distillation) ou annotat
 - Gain réel mais non significatif sur 17 reçus ; environ 1,2 s et 1 360 tokens par appel. Les
   reçus signalés étant tous faux, la colonne des pertes sur les reçus corrects est nulle par
   construction.
+- **Décision : repli en option, désactivé par défaut.** Le texte d'un reçu ne quitte le service que
+  si l'appelant le demande (`repli=true`) et si un contrôle échoue ; la réponse du professeur n'est
+  retenue que si elle passe elle-même les contrôles, et `source` indique qui a répondu.
+
+### API
+- `POST /extraire` (réponse entière), `POST /extraire/flux` (Server-Sent Events : `morceau`, puis
+  `resultat` ou `erreur`), `GET /sante` (503 tant que le modèle n'est pas chargé).
+- La réponse contient le reçu normalisé (montants en nombres), les valeurs telles qu'écrites, la
+  source, `a_verifier` et le détail des contrôles échoués.
+- Une extraction à la fois, 4 requêtes admises au plus (`FILE_MAX`) : au-delà, 503 immédiat avec
+  `Retry-After`, plutôt qu'une attente de plusieurs minutes.
+- Texte limité à 2 000 caractères (le plus long reçu de CORD en compte 627). Le texte des reçus
+  n'est pas journalisé, l'adresse du moteur n'apparaît pas dans les erreurs.
+- Consigne du professeur embarquée dans le paquet (`ressources/`) : elle contient un reçu du train,
+  absent de l'image ; un test vérifie qu'elle est identique à celle évaluée.
+- Essai réel (20 reçus de validation) : extractions identiques à celles du J8, médiane 14,1 s sur
+  batterie, premier morceau du flux après 1,9 s sur un reçu. Latence à remesurer sur secteur.
