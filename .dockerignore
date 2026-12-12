@@ -1,0 +1,8 @@
+# liste blanche : ni données, ni secrets (.env), ni historique git dans le contexte
+*
+!src
+!docker
+!pyproject.toml
+!uv.lock
+!README.md
+**/__pycache__
