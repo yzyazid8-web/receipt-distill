@@ -65,7 +65,9 @@ reference = [
 # API du service, testée dans la CI ; seule partie installée dans l'image
 service = [
     "fastapi>=0.115",
+    "groq>=1.7.0",
     "httpx>=0.28",
+    "pydantic>=2.14.4",
     "uvicorn>=0.34",
 ]
 # LoRA et entraînement, testés sur CPU ; sur Kaggle, torch (CUDA) est déjà installé

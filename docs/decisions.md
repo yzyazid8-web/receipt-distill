@@ -830,3 +830,14 @@ Seules les cibles diffèrent : réponses du professeur (distillation) ou annotat
 - Formulation à respecter : aucune annotation humaine ne sert de **cible** d'entraînement, mais
   celles de CORD ont calibré le générateur synthétique, fourni l'exemple du professeur et servi à
   choisir le learning rate et l'epoch.
+
+### Image Docker
+- Un conteneur, deux processus : `llama-server` (écoute en local seulement) et l'API. Si l'un
+  s'arrête, le conteneur s'arrête, pour être relancé plutôt que de rester à moitié en panne.
+- Modèle, binaire de llama.cpp (`b12977`), image de base et uv à version fixée ; SHA-256 vérifiés
+  pour le modèle et le binaire. Le binaire officiel choisit lui-même les instructions du processeur.
+- Dépendances du seul service (groupe `service`, 21 Mo) : ni `torch`, ni `transformers`, ni
+  `datasets`. Utilisateur non root, système de fichiers en lecture seule au test.
+- Contexte de construction en liste blanche (`.dockerignore`) : `.env` et données exclus.
+- GitHub Actions construit l'image sur chaque PR qui la concerne et la teste avec 2 vCPU et 4 Go
+  (`scripts/tester_image.py`) ; publication sur ghcr.io depuis `main` seulement.
