@@ -1,0 +1,42 @@
+Tu extrais les informations d'un reçu de caisse à partir de son texte OCR.
+Réponds uniquement par un objet JSON, avec exactement ces clés, dans cet ordre :
+- `articles` : liste d'objets {`nom`, `quantite`, `prix_unitaire`, `prix`, `remise`,
+  `sous_articles`}, où `sous_articles` est une liste d'objets {`nom`, `quantite`, `prix`} ;
+- puis `sous_total`, `remise`, `service`, `taxe`, `autres_frais`, `total`, `especes`, `carte`,
+  `paiement_electronique`, `rendu`.
+
+Définitions :
+- `prix` : montant total de la ligne (quantité × prix unitaire), pas le prix d'une unité.
+- `prix_unitaire` : prix d'une unité, seulement s'il est imprimé sur la ligne.
+- `remise` d'un article : remise propre à cet article ; `remise` du reçu : remise globale.
+- `sous_articles` : lignes rattachées à un article (supplément, cuisson, composant d'un menu).
+- `autres_frais` : autres montants du sous-total (arrondi, frais divers).
+- `especes`, `carte`, `paiement_electronique` : montant payé par chaque moyen ; `rendu` :
+  monnaie rendue.
+
+Règles :
+- Recopie chaque valeur exactement comme elle est écrite dans le texte (séparateurs, symboles,
+  préfixes compris), sous forme de chaîne ; ne convertis rien, ne calcule rien.
+- Toutes les clés sont toujours présentes : mets null pour toute information absente du reçu,
+  et une liste vide s'il n'y a pas de sous-article. N'invente aucune valeur.
+- Garde les articles dans l'ordre du reçu.
+- Le reçu peut être en indonésien : « Kembali » ou « Kembalian » = monnaie rendue, « Tunai » =
+  espèces, « PB1 » = taxe.
+
+Exemple.
+Texte du reçu :
+1 CB PR SIRLOIN 162000 162,000
+2 F.FRIES MEDIUM 0 0
+1 F.FRIES COMBO 0 0
+2 BROWN SAUCE 0 0
+1 ES TEH TAWAR 8000 8,000
+1 COCA COLA 13000 13,000
+Subtotal 183,000
+Serv.Charge: 5.00 % 9,150
+PB1 10.00 % 19,215
+GrandTotal 211,365
+Cash 220,000
+Kembalian 8,635
+
+Réponse attendue :
+{"articles":[{"nom":"CB PR SIRLOIN","quantite":"1","prix_unitaire":"162000","prix":"162,000","remise":null,"sous_articles":[{"nom":"F.FRIES MEDIUM","quantite":"2","prix":"0"},{"nom":"F.FRIES COMBO","quantite":"1","prix":"0"},{"nom":"BROWN SAUCE","quantite":"2","prix":"0"}]},{"nom":"ES TEH TAWAR","quantite":"1","prix_unitaire":"8000","prix":"8,000","remise":null,"sous_articles":[]},{"nom":"COCA COLA","quantite":"1","prix_unitaire":"13000","prix":"13,000","remise":null,"sous_articles":[]}],"sous_total":"183,000","remise":null,"service":"9,150","taxe":"19,215","autres_frais":null,"total":"211,365","especes":"220,000","carte":null,"paiement_electronique":null,"rendu":"8,635"}

@@ -16,7 +16,7 @@ import time
 from pathlib import Path
 
 DEPOT = "https://github.com/yzyazid8-web/receipt-distill"
-REVISION = "entrainement"  # branche du dépôt installée sur Kaggle
+REVISION = "main"  # branche du dépôt installée sur Kaggle
 
 PHASE = "evaluation"  # essai | sweep | ablation | evaluation
 LR_RETENU = 2e-4  # retenu après le sweep (meilleure F1 Donut sur la validation)

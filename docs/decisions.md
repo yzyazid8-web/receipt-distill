@@ -555,7 +555,7 @@ Seules les cibles diffèrent : réponses du professeur (distillation) ou annotat
   d'annotation de l'évaluateur. Une fois les quantités normalisées, l'écart de F1 Donut
   n'est plus significatif ; il reste un écart sur les reçus entièrement corrects.
 - La distillation atteint 98,5 % de la F1 à quantités normalisées de la référence sans
-  aucune annotation humaine : c'est l'argument du projet, à présenter avec ces chiffres.
+  aucune annotation humaine pour cible : c'est l'argument du projet, à présenter avec ces chiffres.
 - La loss de validation, calculée sur les cibles CORD, favorise mécaniquement la référence :
   elle ne sert pas à comparer les variantes.
 - La référence progresse encore à l'epoch 3, la distillation plafonne dès l'epoch 2. Le
@@ -583,7 +583,7 @@ Seules les cibles diffèrent : réponses du professeur (distillation) ou annotat
   (p = 0,24), -1 point sur le total : écarts non significatifs hors convention d'annotation.
 - Composition des cibles de la variante distillation : réponses du professeur sur les 579
   exemples réels (bruités ou non), vérité du générateur sur les 622 exemples synthétiques
-  (identiques dans les deux variantes). Aucune annotation humaine. Le dépassement du
+  (identiques dans les deux variantes). Aucune annotation humaine pour cible. Le dépassement du
   professeur vient vraisemblablement de là (structure apprise sur une vérité exacte, comme le
   prix unitaire : F1 86,7 % contre 69,9 %) et de la régularité de l'élève (format constant).
 
@@ -735,3 +735,109 @@ Seules les cibles diffèrent : réponses du professeur (distillation) ou annotat
 - Le run de contrôle a été interrompu à 98 reçus (mémoire du PC insuffisante) puis repris pour les
   2 derniers (`--reprendre`) ; les temps des 98 premiers viennent du journal du serveur.
 - Mémoire : environ 2 Go pour le serveur avec Q8_0, à prévoir pour le conteneur.
+
+## J9 : service
+
+### Décisions
+- `llama-server` (moteur évalué au J8) derrière FastAPI ; une requête à la fois, file d'attente.
+- Réutilisation de la consigne (`cache_prompt`) et réponse en flux.
+- Contrôles arithmétiques : une réponse douteuse est **signalée**. Le recours au professeur n'est
+  ajouté que s'il améliore les reçus signalés sur la validation : il est moins bon que l'élève
+  sur le test (37 % de reçus corrects contre 51 %) et enverrait le reçu à un tiers.
+- Image construite dans GitHub Actions ; 2 vCPU et 4 Go au maximum sur Azure.
+
+### Client de llama-server
+- Le prompt est envoyé en texte et découpé par `llama-server` : ni `transformers` ni `torch` dans
+  l'image. Tokens identiques à ceux de l'entraînement sur les 1 000 reçus de CORD
+  (`scripts/verifier_moteur.py`).
+- Les balises spéciales présentes dans un reçu sont neutralisées (`<|` devient `< |`) : un texte ne
+  peut pas fermer son tour et ajouter des instructions.
+- Réutilisation de la consigne : 134 tokens sur environ 215 ne sont plus relus ; réponses
+  identiques sur les 20 reçus de validation comparés. Premier morceau de réponse après 2,8 s
+  (médiane). Mesure faite sur batterie : le gain total est à remesurer sur secteur.
+- Les kernels Kaggle installent désormais le paquet depuis `main`.
+
+### Contrôles arithmétiques
+- Trois contrôles (`service/controles.py`) : totaux (sous-total, remise, frais, total), articles
+  (somme des lignes contre sous-total ou total), paiement (versé moins rendu contre total).
+- Règles affinées sur les annotations du train : taxe parfois incluse, arrondis (tolérance de 1 %,
+  100 roupies au moins), `autres_frais` souvent égal à un sous-total intermédiaire. Il reste
+  44 alertes sur les 800 annotations du train et 3 sur les 100 de la validation.
+- Sur les réponses de Q8_0 à la validation (100 reçus, 53 faux dont 39 à montant faux) :
+
+| Contrôle | Signalés | Dont faux | Dont montant faux |
+|---|---|---|---|
+| Totaux | 7 | 7 | 7 |
+| Articles | 9 | 9 | 8 |
+| Paiement | 5 | 5 | 5 |
+| Au moins un | 17 | 17 | 16 |
+
+- Lecture : une alerte est fiable, mais l'absence d'alerte ne garantit rien ; les contrôles voient
+  16 des 39 reçus à montant faux. Les erreurs de nom ou de quantité leur échappent.
+- Écartés, car sans erreur détectée sur la validation : quantité x prix unitaire, total absent,
+  valeur introuvable dans le texte (aucune : l'élève recopie toujours un texte du reçu).
+
+### Repli vers le professeur (validation, 17 reçus signalés)
+| Stratégie | Appels | Remplacés | Reçus corrects | Total correct |
+|---|---|---|---|---|
+| Toujours remplacer | 17 | 17 | +4 / -0 (p = 0,125) | +2 / -0 |
+| Remplacer si le professeur passe les contrôles | 17 | 10 | +4 / -0 (p = 0,125) | +1 / -0 |
+
+- Gain réel mais non significatif sur 17 reçus ; environ 1,2 s et 1 360 tokens par appel. Les
+  reçus signalés étant tous faux, la colonne des pertes sur les reçus corrects est nulle par
+  construction.
+- **Décision : repli en option, désactivé par défaut.** Le texte d'un reçu ne quitte le service que
+  si l'appelant le demande (`repli=true`) et si un contrôle échoue ; la réponse du professeur n'est
+  retenue que si elle passe elle-même les contrôles, et `source` indique qui a répondu.
+
+### API
+- `POST /extraire` (réponse entière), `POST /extraire/flux` (Server-Sent Events : `morceau`, puis
+  `resultat` ou `erreur`), `GET /sante` (503 tant que le modèle n'est pas chargé).
+- La réponse contient le reçu normalisé (montants en nombres), les valeurs telles qu'écrites, la
+  source, `a_verifier` et le détail des contrôles échoués.
+- Une extraction à la fois, 4 requêtes admises au plus (`FILE_MAX`) : au-delà, 503 immédiat avec
+  `Retry-After`, plutôt qu'une attente de plusieurs minutes.
+- Texte limité à 2 000 caractères (le plus long reçu de CORD en compte 627). Le texte des reçus
+  n'est pas journalisé, l'adresse du moteur n'apparaît pas dans les erreurs.
+- Consigne du professeur embarquée dans le paquet (`ressources/`) : elle contient un reçu du train,
+  absent de l'image ; un test vérifie qu'elle est identique à celle évaluée.
+- Essai réel (20 reçus de validation) : extractions identiques à celles du J8, médiane 14,1 s sur
+  batterie, premier morceau du flux après 1,9 s sur un reçu. Latence à remesurer sur secteur.
+- Latence de l'API sur secteur, 20 reçus de validation : médiane 16,0 s, p95 22,4 s ; premier
+  morceau après 2,8 s (p95 4,0 s). PC non isolé (autres tâches, moins de 2 Go de RAM libres) :
+  ordre de grandeur local, la mesure de référence sera celle du conteneur.
+
+### Page de démo
+- Une page HTML servie par l'API (`GET /`), sans framework : exemples, texte modifiable, réponse au
+  fil de l'eau, tableau des montants, alertes.
+- L'API attend du texte, pas une image. La page lit les photos avec Tesseract.js **dans le
+  navigateur** : la photo n'est pas envoyée, le serveur n'a pas de charge en plus. La bibliothèque
+  vient d'un CDN, seulement si une photo est choisie, version et empreinte fixées.
+- Limite affichée : modèle appris sur des reçus indonésiens, centimes arrondis. Les scores publiés
+  sont mesurés sur le texte annoté de CORD, pas sur la sortie de cet OCR.
+- Essayée avec le vrai modèle (exemples, image de reçu générée, mobile, thème sombre), pas encore
+  avec une vraie photo.
+
+## J10-J11 : modèle publié et image
+
+### Décisions
+- Modèle **dans l'image** plutôt que téléchargé au démarrage : le service s'éteint sans trafic, un
+  réveil ne doit dépendre ni d'un téléchargement ni d'un site tiers, et le modèle reste assorti au
+  code.
+- GGUF Q8_0 publié sur Hugging Face (Apache 2.0, attribution de CORD en CC BY 4.0), avec une fiche
+  versionnée ici (`huggingface/README.md`) : scores, limites, exemple exécuté avec le vrai serveur.
+  SHA-256 du fichier : `6299c020c125fbe5f6b101b8fd9e3b413bda5e35ba7892b5394270b801ded5a5`.
+- Formulation à respecter : aucune annotation humaine ne sert de **cible** d'entraînement, mais
+  celles de CORD ont calibré le générateur synthétique, fourni l'exemple du professeur et servi à
+  choisir le learning rate et l'epoch.
+
+### Image Docker
+- Un conteneur, deux processus : `llama-server` (écoute en local seulement) et l'API. Si l'un
+  s'arrête, le conteneur s'arrête, pour être relancé plutôt que de rester à moitié en panne.
+- Modèle, binaire de llama.cpp (`b12977`), image de base et uv à version fixée ; SHA-256 vérifiés
+  pour le modèle et le binaire. Le binaire officiel choisit lui-même les instructions du processeur.
+- Dépendances du seul service (groupe `service`, 21 Mo) : ni `torch`, ni `transformers`, ni
+  `datasets`. Utilisateur non root, système de fichiers en lecture seule au test.
+- Contexte de construction en liste blanche (`.dockerignore`) : `.env` et données exclus.
+- GitHub Actions construit l'image sur chaque PR qui la concerne et la teste avec 2 vCPU et 4 Go
+  (`scripts/tester_image.py`) ; publication sur ghcr.io depuis `main` seulement.
