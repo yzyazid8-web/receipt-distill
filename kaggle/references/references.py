@@ -23,11 +23,12 @@ import torch  # noqa: E402
 import transformers  # noqa: E402
 from transformers import AutoModelForCausalLM, AutoTokenizer  # noqa: E402
 
+from receipt_distill.conversation import messages  # noqa: E402
 from receipt_distill.donnees.cord import lire_hub  # noqa: E402
 from receipt_distill.donnees.synthetique import generer_lot  # noqa: E402
 from receipt_distill.donnees.vocabulaire import construire  # noqa: E402
 from receipt_distill.evaluation.memorisation import couper, part_reproduite, resumer  # noqa: E402
-from receipt_distill.professeur import consigne_depuis, messages  # noqa: E402
+from receipt_distill.professeur import consigne_depuis  # noqa: E402
 
 MODELES = {"0.5b": "Qwen/Qwen2.5-0.5B-Instruct", "1.5b": "Qwen/Qwen2.5-1.5B-Instruct"}
 PARTIES = ("validation", "test")

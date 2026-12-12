@@ -11,6 +11,7 @@ from typing import Any
 import groq
 from pydantic import ValidationError
 
+from receipt_distill.conversation import messages
 from receipt_distill.donnees.normalisation import depuis_cord
 from receipt_distill.schema import ExtractionBrute, schema_json
 
@@ -58,11 +59,6 @@ def consigne_depuis(recus_train: list[dict[str, Any]]) -> str:
     """Consigne standard, construite sur le reçu d'exemple et sa vraie réponse (CORD train)."""
     exemple = next(r for r in recus_train if r["id"] == ID_EXEMPLE)
     return consigne(exemple["texte"], depuis_cord(exemple["gt_parse"])[0])
-
-
-def messages(systeme: str, texte: str) -> list[dict[str, str]]:
-    """Messages envoyés au modèle, professeur comme élève : consigne, puis texte du reçu."""
-    return [{"role": "system", "content": systeme}, {"role": "user", "content": texte}]
 
 
 def empreinte(texte: str) -> str:

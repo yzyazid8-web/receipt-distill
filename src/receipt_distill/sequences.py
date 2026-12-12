@@ -9,7 +9,7 @@ import torch.nn.functional as F
 from torch import nn
 from torch.utils.checkpoint import checkpoint
 
-from receipt_distill.professeur import messages
+from receipt_distill.conversation import messages
 
 IGNORE = -100  # label ignoré par la loss (convention de PyTorch et de transformers)
 FIN = (
