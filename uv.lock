@@ -2807,7 +2807,9 @@ reference = [
 ]
 service = [
     { name = "fastapi" },
+    { name = "groq" },
     { name = "httpx" },
+    { name = "pydantic" },
     { name = "uvicorn" },
 ]
 torch = [
@@ -2842,7 +2844,9 @@ explo = [
 reference = [{ name = "donut-python", specifier = ">=1.0.9" }]
 service = [
     { name = "fastapi", specifier = ">=0.115" },
+    { name = "groq", specifier = ">=1.7.0" },
     { name = "httpx", specifier = ">=0.28" },
+    { name = "pydantic", specifier = ">=2.14.4" },
     { name = "uvicorn", specifier = ">=0.34" },
 ]
 torch = [{ name = "torch", specifier = ">=2.6", index = "https://download.pytorch.org/whl/cpu" }]
