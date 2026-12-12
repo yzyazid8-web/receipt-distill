@@ -22,6 +22,10 @@ class MoteurIndisponible(Exception):
     """llama-server ne répond pas, ou répond par une erreur."""
 
 
+class TexteTropLong(Exception):
+    """Le prompt dépasse le contexte du modèle."""
+
+
 @dataclass(frozen=True)
 class Generation:
     """Réponse de l'élève et mesures du moteur."""
@@ -79,6 +83,13 @@ def lire_generation(corps: dict[str, Any], texte: str) -> Generation:
 # client
 
 
+async def verifier_statut(reponse: httpx.Response) -> None:
+    """Distingue un reçu qui dépasse le contexte d'une panne ou d'un refus du moteur."""
+    if reponse.status_code == 400 and b"exceed_context_size" in await reponse.aread():
+        raise TexteTropLong("reçu trop long pour le modèle")
+    reponse.raise_for_status()
+
+
 class Moteur:
     """Accès à llama-server ; le client HTTP est fourni, ce qui permet de le remplacer en test."""
 
@@ -96,7 +107,7 @@ class Moteur:
         """Réponse entière de l'élève pour le texte d'un reçu."""
         try:
             reponse = await self.client.post("/completion", json=requete(texte))
-            reponse.raise_for_status()
+            await verifier_statut(reponse)
         except httpx.HTTPError as e:
             raise MoteurIndisponible(str(e) or type(e).__name__) from e
         corps = reponse.json()
@@ -109,7 +120,7 @@ class Moteur:
             async with self.client.stream(
                 "POST", "/completion", json=requete(texte, flux=True)
             ) as reponse:
-                reponse.raise_for_status()
+                await verifier_statut(reponse)
                 async for ligne in reponse.aiter_lines():
                     if not ligne.startswith("data: "):
                         continue
