@@ -3,6 +3,8 @@ name = "receipt-distill"
 version = "0.1.0"
 description = "Distillation d'un grand LLM en un petit modèle fine-tuné pour extraire les reçus en JSON"
 readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
 authors = [
     { name = "yzyazid8-web", email = "yzyazid8@gmail.com" }
 ]
