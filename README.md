@@ -180,8 +180,11 @@ Le reste tourne sur Kaggle, avec le code de `kaggle/` :
 | `infra/` | Déploiement Azure (Bicep) |
 | `docs/` | Décisions, références, déploiement |
 
-## Sources
+## Licences
 
-Reçus : [CORD v2](https://huggingface.co/datasets/naver-clova-ix/cord-v2), Park et al., 2019,
-CC BY 4.0. Modèle de base : [Qwen2.5-1.5B-Instruct](https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct),
-Apache 2.0.
+- **Code et modèle publié :** Apache 2.0 ([LICENSE](LICENSE)).
+- **Modèle de base :** [Qwen2.5-1.5B-Instruct](https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct),
+  Alibaba Cloud, Apache 2.0, modifié par fine-tuning et quantification.
+- **Professeur :** [gpt-oss-120b](https://huggingface.co/openai/gpt-oss-120b), OpenAI, Apache 2.0.
+- **Reçus**, y compris les exemples ci-dessus et `charge/recus.jsonl` :
+  [CORD v2](https://huggingface.co/datasets/naver-clova-ix/cord-v2), Park et al., 2019, CC BY 4.0.
