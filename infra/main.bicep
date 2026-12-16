@@ -1,5 +1,4 @@
 // Service sur Azure Container Apps, dans un environnement existant (un seul par région autorisé).
-// Déploiement : voir docs/deploiement.md
 
 @description('Image complète, étiquetée par le commit : ghcr.io/<compte>/receipt-distill:<sha>')
 param image string

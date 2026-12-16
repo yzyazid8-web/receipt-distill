@@ -9,9 +9,7 @@ Sur 100 reçus jamais vus, l'élève dépasse son professeur : **51 reçus enti�
 
 [Démo](https://receipt-distill.politebeach-befb1bc3.francecentral.azurecontainerapps.io) ·
 [Modèle](https://huggingface.co/YazidFarez/receipt-distill-qwen2.5-1.5b-gguf) ·
-[Entraînement sur Kaggle](https://www.kaggle.com/code/yazidfarez/receipt-distill-entrainement) ·
-[Journal des décisions](docs/decisions.md) ·
-[Références](docs/references.md)
+[Entraînement sur Kaggle](https://www.kaggle.com/code/yazidfarez/receipt-distill-entrainement)
 
 > La démo s'éteint sans visiteur : le premier chargement prend environ une minute.
 
@@ -131,9 +129,6 @@ flowchart LR
 5. **Service.** Décodage contraint par un JSON Schema, réponse en flux, et contrôles arithmétiques
    qui signalent les montants incohérents.
 
-Chaque choix, chaque incident et chaque mesure sont détaillés dans le
-[journal des décisions](docs/decisions.md).
-
 ## Limites
 
 - **Un reçu sur deux contient au moins une erreur.** Sur ces 49 reçus, le total reste juste dans 43
@@ -178,7 +173,6 @@ Le reste tourne sur Kaggle, avec le code de `kaggle/` :
 | `scripts/` | Étapes en ligne de commande |
 | `charge/` | Test de charge Locust |
 | `infra/` | Déploiement Azure (Bicep) |
-| `docs/` | Décisions, références, déploiement |
 
 ## Licences
 
